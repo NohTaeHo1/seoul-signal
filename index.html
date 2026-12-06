@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="repo" content="https://github.com/NohTaeHo1/seoul-signal">
+<title>Seoul Signal: Korean demand radar for Solana tokens</title>
+<meta name="description" content="Which Solana tokens does Korea really want, and which long-tail tokens look like the ones Upbit and Bithumb already list? Live CoinGecko data, kimchi premium measured against the USDT baseline.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand"><span class="dot"></span>SEOUL SIGNAL</div>
+    <nav><a href="#driven">Korea-driven</a><a href="#effect">Seoul effect</a><a href="#watch">Long-tail watchlist</a><a href="#history">Over time</a><a href="#method">Method</a></nav>
+    <div class="stamp" id="stamp">loading data</div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div class="eyebrow">Korean demand radar for Solana tokens</div>
+    <h1>Korea trades crypto at a premium. <em>Which Solana tokens is it actually chasing?</em></h1>
+    <p class="lead">Upbit and Bithumb prices sit above global prices almost all the time, but most of that gap is the dollar itself. Seoul Signal measures each Solana token against the USDT baseline. It shows where Korean money is really concentrated, and which long-tail Solana tokens look like the ones Korea already lists.</p>
+    <div class="kpis">
+      <div class="kpi" id="kpiFx"><span class="live">LIVE</span><div class="k">USD/KRW (CoinGecko rate)</div><div class="v">-</div><div class="s">reference dollar rate</div></div>
+      <div class="kpi" id="kpiBase"><span class="live">LIVE</span><div class="k">Baseline kimchi premium</div><div class="v">-</div><div class="s">USDT on Upbit vs the dollar rate</div></div>
+      <div class="kpi" id="kpiSol"><span class="live">LIVE</span><div class="k">SOL extra premium</div><div class="v">-</div><div class="s">SOL on Upbit, above the USDT baseline</div></div>
+      <div class="kpi" id="kpiVol"><div class="k">Korean 24h volume in Solana tokens</div><div class="v">-</div><div class="s">Upbit + Bithumb KRW markets</div></div>
+    </div>
+    <p class="attr">Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></p>
+  </section>
+
+  <div class="story">
+    <div class="card">
+      <h3>Today's signal</h3>
+      <ol id="story"><li class="empty">loading</li></ol>
+      <div class="btns">
+        <button class="btn primary" id="btnPng">Download share card</button>
+        <a class="btn" id="btnX" target="_blank" rel="noopener">Post on X</a>
+        <button class="btn" id="btnLive">Refresh live prices</button>
+      </div>
+    </div>
+    <div class="card"><h3>Share card</h3><canvas id="shareCanvas" width="1200" height="675"></canvas></div>
+  </div>
+
+  <section class="block" id="driven">
+    <div class="eyebrow">01 · Korea-listed Solana tokens</div>
+    <h2>Where Korean money is concentrated</h2>
+    <p class="sub">Every Solana token with a KRW market on Upbit or Bithumb that Korea moves <b>on the Solana network</b> (checked against Bithumb's network list, Upbit's listing notices, then CoinGecko's home chain). Multichain tokens that Korea moves on another chain, such as Chainlink on Ethereum, are flagged and hidden by default. <b>Korean share</b> is Korean KRW volume divided by the token's reported global volume. <b>Extra premium</b> is the Upbit price (Bithumb's where Upbit has no market) above or below the USDT baseline, so the dollar gap is already removed. <b>vs Solana DEX</b> compares the Upbit price with the onchain Solana DEX price, using the same baseline.</p>
+    <div class="controls" id="sortDriven">
+      <button class="chip on" data-k="krSharePct">Sort: Korean share</button>
+      <button class="chip" data-k="excessPct">Extra premium</button>
+      <button class="chip" data-k="dexGap">vs Solana DEX</button>
+      <button class="chip" data-k="krVolUsd">Korean volume</button>
+      <label><input type="checkbox" id="showFlagged"> show flagged rows</label>
+    </div>
+    <div class="tblwrap"><table class="tbl" id="tblDriven"></table></div>
+    <p class="attr">Prices, volumes and KRW tickers: Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a>, except Bithumb figures on rows tagged 'Bithumb API' (Bithumb public API) · Solana DEX price and liquidity: <span class="onchainAttr">On-chain data powered by <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">CoinGecko API</a></span></p>
+  </section>
+
+  <section class="block" id="effect">
+    <div class="eyebrow">02 · The Seoul effect</div>
+    <h2>What an Upbit KRW listing did to Solana tokens</h2>
+    <p class="sub">Every KRW listing notice Upbit has posted since <span id="effSince">April 2026</span>, read from Upbit's own announcement API. Each notice names the deposit network and the contract address, so a token counts only when Upbit lists it <b>on the Solana network</b>. Returns start from the CoinGecko daily price on the notice day and are shown <b>against SOL</b> over the same window, so the overall market move is removed.</p>
+    <div class="controls" id="effBasis">
+      <button class="chip on" data-b="x">Against SOL</button>
+      <button class="chip" data-b="r">In USD</button>
+    </div>
+    <div class="effkpis" id="effKpis"></div>
+    <div class="effgrid">
+      <div class="card">
+        <h3 id="effTitle">Price against SOL around the notice</h3>
+        <svg class="chart" id="effChart" viewBox="0 0 640 260" preserveAspectRatio="none" role="img" aria-label="Each Solana token's price against SOL after its Upbit KRW listing notice"></svg>
+        <div class="legend"><span><i style="background:#e8edf5"></i>Median listing</span><span><i style="background:#5d6a80"></i>One listing (hover for the token)</span><span id="effInfo"></span></div>
+        <p class="note" id="effRobust"></p>
+      </div>
+      <div class="card">
+        <h3>Upbit KRW listings by network</h3>
+        <div id="netBars" class="netbars"></div>
+        <p class="note" id="netNote"></p>
+      </div>
+    </div>
+    <div class="tblwrap"><table class="tbl" id="tblEffect"></table></div>
+    <p class="attr">Listing dates, networks and contracts: Upbit announcements (each date links to the notice) · Prices, volumes and market caps: Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></p>
+  </section>
+
+  <section class="block" id="watch">
+    <div class="eyebrow">03 · The Solana long tail</div>
+    <h2>Outside Seoul: the look-alike list</h2>
+    <p class="sub">Solana-native crypto tokens (CoinGecko home chain: Solana; tokenized stocks, funds, stablecoins and LP tokens are left out) with <b>no KRW market</b> on Upbit or Bithumb, scored on five traits that today's Korea-listed Solana tokens share. A trait counts when a candidate is at least as large as the smaller Korea-listed tokens (their 25th percentile). This describes resemblance. It does not predict a listing: the traits measure size, liquidity and reach, so large memecoins score well, and exchanges also review projects in ways no dataset shows.</p>
+    <div class="traits" id="traits"></div>
+    <div class="controls" id="filterWatch">
+      <button class="chip on" data-m="0">All</button>
+      <button class="chip" data-m="4">4+ traits</button>
+      <button class="chip" data-m="5">5 of 5</button>
+      <label><input type="checkbox" id="hideRisky" checked> hide tokens with onchain risk flags <span id="riskCount"></span></label>
+    </div>
+    <div class="tblwrap"><table class="tbl" id="tblWatch"></table></div>
+    <p class="attr">Market data and exchange listings: Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> · Liquidity, holders and authorities: <span class="onchainAttr">On-chain data powered by <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">CoinGecko API</a></span></p>
+  </section>
+
+  <section class="block" id="history">
+    <div class="eyebrow">04 · Over time</div>
+    <h2>The baseline and SOL, snapshot by snapshot</h2>
+    <p class="sub">Each point is one pipeline run (GitHub Actions, hourly). The baseline moves with Korean dollar demand. SOL's line shows whether SOL is trading above or below that baseline.</p>
+    <div class="card"><svg class="chart" id="chart" viewBox="0 0 1000 240" preserveAspectRatio="none"></svg>
+      <div class="legend"><span><i style="background:var(--text)"></i>USDT premium on Upbit (baseline)</span><span><i style="background:var(--violet)"></i>SOL extra premium on Upbit</span><span id="histInfo"></span></div>
+    </div>
+    <p class="attr">Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></p>
+  </section>
+
+  <section class="block" id="method">
+    <div class="eyebrow">05 · Method and sources</div>
+    <h2>How the numbers are made</h2>
+    <div class="method">
+      <div class="card">
+        <h3>Definitions</h3>
+        <ul>
+          <li><b>Baseline premium</b> = Upbit USDT/KRW ÷ CoinGecko USD/KRW − 1. It is the cost of dollars in Korea, and it applies to every token.</li>
+          <li><b>Extra premium</b> = (1 + token premium) ÷ (1 + baseline) − 1, where token premium compares the Upbit price in USD (Bithumb's where Upbit has no market) with the CoinGecko global price.</li>
+          <li><b>Korean share</b> = Upbit + Bithumb KRW volume ÷ CoinGecko global 24h volume. Rows above 100% are flagged as a volume mismatch and hidden by default.</li>
+          <li><b>vs Solana DEX</b> = Upbit price ÷ onchain Solana price, with the baseline removed. A gap beyond ±50% almost always means the onchain price belongs to another pool or mint, so it is hidden and the row is tagged <i>dex price mismatch</i>.</li>
+          <li>Rows with under $20k Korean volume or a price gap over 25% are flagged and hidden by default.</li>
+          <li><b>Seoul effect</b>: the starting price is the last CoinGecko daily point <i>before</i> the notice timestamp. Daily points are taken at 00:00 UTC (09:00 in Korea), and Upbit posts listing notices later in the Korean day, so the start comes a few hours before the notice, never after it. Day N return = the daily point N days later ÷ the starting price − 1. <b>vs SOL</b> = (1 + token return) ÷ (1 + SOL return) − 1. <b>Run-up</b> = the same comparison from 7 days before the notice to the notice day. <b>Volume ×</b> = global 24h volume on the listing day ÷ the average of the 7 days before. <b>7-day peak</b> = the highest daily point in the 7 days after the notice, in USD; <b>Day 30 vs peak</b> = how far day 30 sits below that peak. Notices are dated by first publication, not later edits. Stablecoins are excluded. Each window shows its own n, because recent listings have not reached day 30 yet. With about a dozen events, the medians describe what happened; they are not a forecast.</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Data</h3>
+        <p>All market data comes from the <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a>:</p>
+        <ul>
+          <li><code>/exchange_rates</code>, <code>/coins/markets?category=solana-ecosystem</code></li>
+          <li><code>/exchanges/{upbit,bithumb}/tickers</code> for KRW markets, and <code>/exchanges/{binance,okex,bybit_spot,gdax}/tickers</code> for global listings</li>
+          <li>Onchain Solana DEX data: <code>/onchain/simple/networks/solana/token_price</code> (price, liquidity) and <code>/onchain/networks/solana/tokens/{mint}/info</code> (holders, mint and freeze authority)</li>
+          <li><code>/coins/{id}/market_chart</code> (daily price, volume and market cap around each listing)</li>
+        </ul>
+        <p>Listing events come from Upbit's public announcement API: notice time, deposit network and contract address, each linked to the original notice.</p>
+        <p id="coverageInfo"></p>
+        <p>A GitHub Actions job refreshes the data every hour. The API key stays in a repository secret and never reaches this page. The live button calls the public CoinGecko API from your browser. <span id="planInfo"></span></p>
+        <p>Not financial advice. The watchlist is descriptive.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div>Seoul Signal · built for the Long Tail hackathon (CoinGecko × Superteam), December 2026 · <a href="https://github.com/" id="repoLink" target="_blank" rel="noopener">source</a></div>
+    <div>Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></div>
+  </div>
+</footer>
+<script src="assets/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,92 @@
+name: snapshot
+
+on:
+  schedule:
+    - cron: '17 * * * *'     # hourly light refresh (prices, Korean tickers, DEX prices)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'light, deep or full'
+        required: false
+        default: 'full'
+  push:
+    branches: [main]
+    paths: ['index.html', 'assets/**', 'pipeline/**', '.github/workflows/**']
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: snapshot
+  cancel-in-progress: false
+
+jobs:
+  snapshot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      changed: ${{ steps.commit.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick mode
+        id: mode
+        shell: pwsh
+        run: |
+          $m = '${{ github.event.inputs.mode }}'
+          if (-not $m) {
+            # deep run (watchlist, holders) every 6 hours, light otherwise
+            $h = [DateTime]::UtcNow.Hour
+            if ($h % 6 -eq 0 -or '${{ github.event_name }}' -eq 'push') { $m = 'full' } else { $m = 'light' }
+          }
+          "mode=$m" >> $env:GITHUB_OUTPUT
+          Write-Host "mode: $m"
+
+      - name: Build data
+        shell: pwsh
+        env:
+          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
+          COINGECKO_API_PLAN: auto
+        run: |
+          if ('${{ github.event_name }}' -eq 'schedule') { ./pipeline/snapshot.ps1 -Mode ${{ steps.mode.outputs.mode }} -Scheduled } else { ./pipeline/snapshot.ps1 -Mode ${{ steps.mode.outputs.mode }} }
+
+      - name: Commit data
+        id: commit
+        run: |
+          git config user.name "seoul-signal-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data
+          if git diff --cached --quiet; then
+            echo "no data change"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
+            git pull --rebase origin main
+            git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare site
+        if: steps.commit.outputs.changed == 'true' || github.event_name != 'schedule'
+        run: |
+          mkdir -p _site
+          cp -r index.html assets data _site/
+          touch _site/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.commit.outputs.changed == 'true' || github.event_name != 'schedule'
+        with:
+          path: _site
+
+  deploy:
+    needs: snapshot
+    if: needs.snapshot.outputs.changed == 'true' || github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
