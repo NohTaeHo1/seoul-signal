@@ -100,10 +100,10 @@ def main():
         print("no clips.json")
         return 1
     clips = json.load(open(path, encoding="utf-8"))
-    parts = [card("intro", "Rugbell", "Rug alarms for the Solana tokens you hold.\nNative Android for Seeker.\nSeeker Connect (MWA) + Coingecko API", 3.5)]
+    parts = [card("intro", "Rugbell", "Rug alarms for the Solana tokens you hold.\nNative Android for Seeker.\nSeeker Connect (MWA) + CoinGecko API", 3.5)]
     parts += [segment(i, c) for i, c in enumerate(clips, 1)]
     parts.append(card("outro", "Rugbell",
-                      "Recorded on an Android emulator with the MWA Fake Wallet. Every number and alarm is live Coingecko API data at recording time, nothing simulated.\n\nData by Coingecko API", 4))
+                      "Recorded on an Android emulator with the MWA Fake Wallet. Every number and alarm is live CoinGecko API data at recording time, nothing simulated.\n\nData provided by CoinGecko", 4))
     parts = [p for p in parts if p]
     with open(os.path.join(OUT, "concat.txt"), "w", encoding="utf-8") as f:
         f.writelines("file '%s'\n" % p for p in parts)

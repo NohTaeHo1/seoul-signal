@@ -3,7 +3,7 @@ plugins {
     alias(libs.plugins.compose.compiler)
 }
 
-// The app talks only to our proxy; the Coingecko key never ships in the APK.
+// The app talks only to our proxy; the CoinGecko key never ships in the APK.
 // Pass the deployed proxy with -PproxyUrl=https://... ; the default is the emulator's view of a proxy on the host.
 val proxyUrl: String = (project.findProperty("proxyUrl") as String?) ?: "http://10.0.2.2:8787"
 

@@ -32,6 +32,8 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.rugbell.MainActivity
+import com.rugbell.data.Alarm
+import com.rugbell.data.AlarmKind
 import com.rugbell.data.Rules
 import com.rugbell.data.Store
 import com.rugbell.data.TokenSnap
@@ -42,22 +44,34 @@ class RugbellWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = Store(context)
         val now = System.currentTimeMillis()
-        val recentAlarms = store.alarms.filter { now - it.atMs < 6 * 60 * 60 * 1000 }.map { it.mint }.toSet()
+        // latest alarm per token in the last 6 hours: its kind is the reason shown on the row
+        val recentAlarms = store.alarms.filter { now - it.atMs < 6 * 60 * 60 * 1000 }.groupBy { it.mint }.mapValues { (_, list) -> list.maxBy { it.atMs } }
         val rows = store.watchlist.mapNotNull { store.snapshot(it) }
-            .map { Row3(it, status(it, it.mint in recentAlarms)) }
+            .map { Row3(it, status(it, recentAlarms[it.mint])) }
             .sortedBy { it.status.rank }
-            .take(4)
+            .take(5)
         val last = store.lastCheckMs
         provideContent { Content(rows, store.watchlist.size, if (last > 0) "checked ${Rules.ago(now - last)} ago" else "not checked yet") }
     }
 
-    private data class Status(val label: String, val color: Color, val rank: Int)
+    private data class Status(val label: String, val color: Color, val rank: Int, val reason: String?)
     private data class Row3(val t: TokenSnap, val status: Status)
 
-    private fun status(t: TokenSnap, alarmed: Boolean) = when {
-        alarmed -> Status("ALARM", Color(0xFFFF5D5D), 0)
-        Rules.warnings(t).isNotEmpty() -> Status("WATCH", Color(0xFFFFB547), 1)
-        else -> Status("OK", Color(0xFF4CD6A1), 2)
+    private fun status(t: TokenSnap, alarm: Alarm?): Status {
+        val warnings = Rules.warnings(t)
+        return when {
+            alarm != null -> Status("ALARM", Color(0xFFFF5D5D), 0, reason(alarm.kind))
+            warnings.isNotEmpty() -> Status("WATCH", Color(0xFFFFB547), 1, warnings.first().label.lowercase())
+            else -> Status("OK", Color(0xFF4CD6A1), 2, null)
+        }
+    }
+
+    private fun reason(k: AlarmKind) = when (k) {
+        AlarmKind.LIQUIDITY_PULLED -> "liquidity pulled"
+        AlarmKind.SELL_PRESSURE -> "sell pressure"
+        AlarmKind.LARGE_SELL -> "large sell"
+        AlarmKind.PRICE_DROP -> "sharp drop"
+        AlarmKind.HOLDER_SHIFT -> "holder shift"
     }
 
     @Composable
@@ -83,11 +97,15 @@ class RugbellWidget : GlanceAppWidget() {
                     Spacer(GlanceModifier.width(8.dp))
                     Text(r.t.symbol, style = TextStyle(color = text, fontWeight = FontWeight.Medium, fontSize = 13.sp))
                     Spacer(GlanceModifier.width(8.dp))
-                    Text("1h " + Rules.signedPct(r.t.change1hPct) + " · liq " + Rules.usd(r.t.liquidityUsd), style = TextStyle(color = muted, fontSize = 11.sp))
+                    r.status.reason?.let {
+                        Text(it, style = TextStyle(color = ColorProvider(r.status.color), fontSize = 11.sp))
+                        Spacer(GlanceModifier.width(6.dp))
+                    }
+                    Text("1h " + Rules.signedPct(r.t.change1hPct) + " · liq " + Rules.usd(r.t.liquidityUsd), style = TextStyle(color = muted, fontSize = 11.sp), maxLines = 1)
                 }
             }
             Spacer(GlanceModifier.height(4.dp))
-            Text("Data by Coingecko API", style = TextStyle(color = muted, fontSize = 9.sp))
+            Text("Data provided by CoinGecko", style = TextStyle(color = muted, fontSize = 9.sp))
         }
     }
 

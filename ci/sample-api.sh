@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Smoke test of the proxy against the live Coingecko API and Solana RPC; keeps short samples for debugging (no keys in them).
+# Smoke test of the proxy against the live CoinGecko API and Solana RPC; keeps short samples for debugging (no keys in them).
 set -u
 P=http://localhost:8787
 WIF=EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm

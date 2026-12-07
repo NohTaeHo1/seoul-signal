@@ -111,13 +111,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** For an empty wallet (or a judge's test wallet): watch today's trending Solana tokens on Coingecko, plus SKR. */
+    /** For an empty wallet (or a judge's test wallet): watch today's trending Solana tokens on CoinGecko, plus SKR. */
     fun starter() = viewModelScope.launch {
         perform {
             val trending = api.trending().take(5)
             val added = store.add(trending + Api.SKR)
             checkNow()
-            "Watching $added tokens: today's top trending Solana pools on Coingecko, plus SKR."
+            "Watching $added tokens: today's top trending Solana pools on CoinGecko, plus SKR."
         }
     }
 
@@ -138,10 +138,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val rest = found - asTokens
             val fromPools = if (rest.isNotEmpty()) runCatching { api.poolBaseMints(rest) }.getOrDefault(emptyList()) else emptyList()
             val mints = (asTokens + fromPools).distinct()
-            if (mints.isEmpty()) return@perform "Coingecko has no Solana token or pool for that address."
-            val added = store.add(mints)
+            if (mints.isEmpty()) return@perform "CoinGecko has no Solana token or pool for that address."
+            val before = store.watchlist.toSet()
+            store.add(mints)
             checkNow()
-            if (added == 0) "Already watching that token." else "Watching $added new token" + (if (added > 1) "s." else ".")
+            val fresh = mints.filter { it !in before }
+            val names = fresh.map { m -> store.snapshot(m)?.symbol ?: (m.take(4) + "…") }
+            if (fresh.isEmpty()) "Already watching that token." else "Found in the text: ${names.joinToString(", ")}. Now watching."
         }
     }
 

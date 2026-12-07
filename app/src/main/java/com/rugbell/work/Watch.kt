@@ -83,7 +83,7 @@ object Alarms {
             .setSmallIcon(R.drawable.ic_bell)
             .setContentTitle(a.title)
             .setContentText(a.detail)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(a.detail + "\nData by Coingecko API"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(a.detail + "\nData provided by CoinGecko"))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
@@ -109,7 +109,7 @@ object Alarms {
             .mapNotNull { it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() } + alarms.map { it.title })
             .distinct()
         if (titles.size < 2) return
-        val inbox = NotificationCompat.InboxStyle().setSummaryText("Data by Coingecko API")
+        val inbox = NotificationCompat.InboxStyle().setSummaryText("Data provided by CoinGecko")
         titles.take(6).forEach { inbox.addLine(it) }
         val home = PendingIntent.getActivity(ctx, SUMMARY_ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)

@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -49,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -74,7 +78,11 @@ class MainActivity : ComponentActivity() {
     @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // the app is always dark, so system bar icons must be light whatever the system theme is
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         Alarms.ensureChannel(this)
         WatchWorker.schedule(this)
         handleIntent(intent)
@@ -164,7 +172,12 @@ fun Home(
             if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp))
         }
         item { WalletCard(state, onConnect, onVerify, onDisconnect) }
-        state.message?.let { m -> item { Text(m, Modifier.testTag("message"), style = MaterialTheme.typography.bodySmall) } }
+        state.message?.let { m ->
+            item {
+                Text(m, Modifier.fillMaxWidth().testTag("message").background(RugbellColors.accent.copy(alpha = 0.12f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         // what matters first: is anything wrong with what I hold?
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,7 +237,7 @@ fun Home(
         }
         item {
             HorizontalDivider()
-            Text("Data by Coingecko API", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
+            Text("Data provided by CoinGecko", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
         }
     }
 }
@@ -250,7 +263,7 @@ private fun WalletCard(state: UiState, onConnect: () -> Unit, onVerify: () -> Un
                     Text("Sign a message to prove ownership and import your tokens.", style = MaterialTheme.typography.bodySmall)
                 }
                 if (state.verified) {
-                    Text("Verified by signature. Holdings imported.", style = MaterialTheme.typography.bodySmall, color = RugbellColors.ok)
+                    Text("Verified by signature.", style = MaterialTheme.typography.bodySmall, color = RugbellColors.ok)
                     if (state.sgt != null) {
                         Text("Seeker Genesis Token holder · verified onchain", color = RugbellColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.testTag("sgt").background(RugbellColors.accent.copy(alpha = 0.15f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
@@ -303,7 +316,9 @@ private fun TokenCard(t: TokenSnap, alarmed: Boolean, onClick: () -> Unit, onRem
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(t.symbol, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(t.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (!t.name.equals(t.symbol, ignoreCase = true)) {
+                        Text(t.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text(Rules.price(t.priceUsd), fontWeight = FontWeight.SemiBold)
@@ -345,7 +360,7 @@ private fun Detail(t: TokenSnap, alarms: List<Alarm>, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = { TextButton(onClick = onClose) { Text("Close") } },
-        title = { Text("${t.symbol} · ${t.name}") },
+        title = { Text(if (t.name.equals(t.symbol, ignoreCase = true)) t.symbol else "${t.symbol} · ${t.name}") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Line("Price", Rules.price(t.priceUsd))
@@ -357,7 +372,7 @@ private fun Detail(t: TokenSnap, alarms: List<Alarm>, onClose: () -> Unit) {
                 Line("Wallets 1h", "${t.sellers1h ?: "?"} sellers / ${t.buyers1h ?: "?"} buyers")
                 Line("Sold / bought " + Rules.tradesSpan(t), "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}")
                 Line("Largest sell " + Rules.tradesSpan(t), Rules.usd(t.maxSellUsd1h))
-                Line("Holders", t.holders?.toString() ?: "n/a")
+                Line("Holders", t.holders?.let { String.format(java.util.Locale.US, "%,d", it) } ?: "n/a")
                 Line("Top 10 hold", t.top10Pct?.let { Rules.pct(it) } ?: "n/a")
                 Line("Mint authority", when (t.mintAuthority) { true -> "yes"; false -> "no"; null -> "n/a" })
                 Line("Freeze authority", when (t.freezeAuthority) { true -> "yes"; false -> "no"; null -> "n/a" })
@@ -369,8 +384,15 @@ private fun Detail(t: TokenSnap, alarms: List<Alarm>, onClose: () -> Unit) {
                     alarms.take(5).forEach { Text("• ${it.title} (${Rules.ago(System.currentTimeMillis() - it.atMs)} ago)", style = MaterialTheme.typography.bodySmall) }
                 }
                 Spacer(Modifier.height(6.dp))
-                Text("Mint ${t.mint}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Data by Coingecko API", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val ctx = LocalContext.current
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mint ${t.mint.take(6)}…${t.mint.takeLast(6)}", style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                    TextButton(onClick = {
+                        ctx.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("mint", t.mint))
+                    }) { Text("Copy mint", style = MaterialTheme.typography.labelSmall) }
+                }
+                Text("Data provided by CoinGecko", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
     )

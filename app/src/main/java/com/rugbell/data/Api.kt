@@ -10,8 +10,8 @@ import java.net.URLEncoder
 import java.time.OffsetDateTime
 
 /**
- * Talks to the app's own proxy, which calls the Coingecko API with a key the app never sees.
- * All market data on screen comes from these calls ("Data by Coingecko API").
+ * Talks to the app's own proxy, which calls the CoinGecko API with a key the app never sees.
+ * All market data on screen comes from these calls ("Data provided by CoinGecko").
  */
 class Api(private val baseUrl: String) {
 
@@ -103,7 +103,7 @@ class Api(private val baseUrl: String) {
         return TradeStats(sell, buy, maxSell, if (truncated) ((nowMs - oldest) / 60_000).toInt().coerceAtLeast(1) else null)
     }
 
-    /** Base tokens of today's trending Solana pools on Coingecko, for trying the app without a funded wallet. */
+    /** Base tokens of today's trending Solana pools on CoinGecko, for trying the app without a funded wallet. */
     suspend fun trending(): List<String> {
         val out = mutableListOf<String>()
         get("/v1/trending").optJSONArray("data")?.forEachObject { p -> baseMint(p)?.let { out += it } }
@@ -167,7 +167,7 @@ class Api(private val baseUrl: String) {
         )
         const val WSOL = "So11111111111111111111111111111111111111112"
         private const val HOUR_MS = 60 * 60 * 1000L
-        /** Coingecko returns at most the latest 300 trades of a pool (seen in CI samples: exactly 300 for a busy pool). */
+        /** CoinGecko returns at most the latest 300 trades of a pool (seen in CI samples: exactly 300 for a busy pool). */
         private const val TRADES_CAP = 300
         /** SKR, the Solana Mobile ecosystem token (docs.solanamobile.com/solana-mobile-stack/skr) */
         const val SKR = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"

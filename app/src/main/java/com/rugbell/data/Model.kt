@@ -1,6 +1,6 @@
 package com.rugbell.data
 
-/** One reading of a token, built only from Coingecko API onchain data (via the proxy). */
+/** One reading of a token, built only from CoinGecko API onchain data (via the proxy). */
 data class TokenSnap(
     val mint: String,
     val symbol: String,

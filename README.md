@@ -2,7 +2,7 @@
 
 **Rug alarms for the Solana tokens you hold.** Rugbell watches the long-tail tokens in your wallet and wakes you up when one starts to go wrong: liquidity pulled from its main pool, sellers piling in, one wallet dumping a large bag, a sharp drop within the hour, or the top holders suddenly moving.
 
-A native Android app for Solana Mobile (Seeker), built for the Long Tail hackathon (Seeker Mobile Apps track). Market data: Coingecko API. Wallet: Seeker Connect / Mobile Wallet Adapter.
+A native Android app for Solana Mobile (Seeker), built for the Long Tail hackathon (Seeker Mobile Apps track). Market data: CoinGecko API. Wallet: Seeker Connect / Mobile Wallet Adapter.
 
 > Status: in active development during the hackathon (Dec 2026). APK and demo video link are added below as they are ready.
 
@@ -10,7 +10,7 @@ A native Android app for Solana Mobile (Seeker), built for the Long Tail hackath
 |---|---|---|---|
 | <img src="docs/screenshots/1-alarms.png" width="200" alt="Home screen: recent alarms and risk cards"> | <img src="docs/screenshots/2-notifications.png" width="200" alt="Alarm notifications grouped"> | <img src="docs/screenshots/3-widget.png" width="200" alt="Home screen widget with the riskiest tokens"> | <img src="docs/screenshots/4-detail.png" width="200" alt="Token detail opened from a notification"> |
 
-Screenshots from the CI demo run (Android emulator, MWA Fake Wallet, live Coingecko data on Dec 7, 2026).
+Screenshots from the CI demo run (Android emulator, MWA Fake Wallet, live CoinGecko data on Dec 7, 2026).
 
 ## The problem
 
@@ -40,11 +40,11 @@ Card warnings (not alarms): mint authority present, freeze authority present, ma
 
 Alarms come only from real changes in the data. Nothing is simulated, in the app or in the demo.
 
-## How Coingecko API is used
+## How CoinGecko API is used
 
-All market and token data comes from the Coingecko API onchain (GeckoTerminal) endpoints for the `solana` network, called through the app's own proxy:
+All market and token data comes from the CoinGecko API onchain (GeckoTerminal) endpoints for the `solana` network, called through the app's own proxy:
 
-| Proxy route | Coingecko endpoint | Used for |
+| Proxy route | CoinGecko endpoint | Used for |
 |---|---|---|
 | `/v1/tokens` | `/onchain/networks/solana/tokens/multi/{addresses}?include=top_pools` | price, FDV, 24h volume, and each token's top pools in one call for up to 30 tokens; the deepest pool where the token is the base token becomes its main pool (liquidity, 1h/24h change, 1h buys/sells/buyers/sellers, pool age) |
 | `/v1/info` | `/onchain/networks/solana/tokens/{address}/info` | holders, top 10 share, mint authority, freeze authority (refreshed at most hourly per token) |
@@ -52,7 +52,7 @@ All market and token data comes from the Coingecko API onchain (GeckoTerminal) e
 | `/v1/trades` | `/onchain/networks/solana/pools/{address}/trades` | the main pool's trades in the last hour: USD sold vs bought and the largest single sell (value-based sell pressure, large sell alarm) |
 | `/v1/trending` | `/onchain/networks/solana/trending_pools` | "Try it" starter list for a wallet with nothing to watch yet: base tokens of today's trending Solana pools, plus SKR |
 
-Data is attributed as "Data by Coingecko API" on every screen and notification that shows it.
+Data is attributed as "Data provided by CoinGecko" on every screen and notification that shows it.
 
 ## How Solana Mobile is used
 
@@ -70,7 +70,7 @@ Data is attributed as "Data by Coingecko API" on every screen and notification t
 Android app (Kotlin, Jetpack Compose)            Proxy (Cloudflare Worker, proxy/worker.mjs)
   Seeker Connect (MWA) ── wallet: connect, sign     holds COINGECKO_API_KEY (never in the APK)
   WorkManager (15 min) ─┐                           7 read-only routes, input validation, short cache
-  Share sheet / paste ──┼── HTTPS ──────────────►   ├─► Coingecko API (onchain, solana)
+  Share sheet / paste ──┼── HTTPS ──────────────►   ├─► CoinGecko API (onchain, solana)
   Notifications ◄───────┘                           └─► Solana RPC (token balances)
 ```
 
@@ -85,7 +85,7 @@ Android app (Kotlin, Jetpack Compose)            Proxy (Cloudflare Worker, proxy
 Requirements: JDK 17+ (21 recommended), Android SDK (compileSdk 37), Node 22 for the local proxy.
 
 ```bash
-# 1. proxy (keeps your Coingecko key out of the app)
+# 1. proxy (keeps your CoinGecko key out of the app)
 cp .env.example .env            # put your key in .env
 set -a; . ./.env; set +a
 node proxy/server.mjs           # listens on :8787
@@ -104,10 +104,10 @@ For the wallet flow on an emulator, install the Fake Wallet from the [Mobile Wal
 - Android runs periodic background work at most every 15 minutes, and may delay it in battery saver or Doze. A liquidity pull that completes inside one interval is reported on the next check.
 - "Main pool" is the deepest pool where the token is the base token among its top pools; liquidity elsewhere is not tracked.
 - The price adjustment for liquidity assumes a constant-product pool and ignores SOL's own move between two checks. For concentrated-liquidity pools (CLMM, DLMM) it is an approximation.
-- Holder data and authorities come from Coingecko's token info and can lag; top 10 wallets can include exchange and pool wallets.
-- The trades endpoint returns a pool's most recent trades (up to 300 within 24 hours, per Coingecko's docs), so for a very busy pool the "last hour" dollar totals may cover only the most recent part of the hour.
+- Holder data and authorities come from CoinGecko's token info and can lag; top 10 wallets can include exchange and pool wallets.
+- The trades endpoint returns a pool's most recent trades (up to 300 within 24 hours, per CoinGecko's docs), so for a very busy pool the "last hour" dollar totals may cover only the most recent part of the hour.
 - The app does not trade. It tells you when to look.
 
 ## Attribution
 
-Data by [Coingecko API](https://www.coingecko.com/en/api). Wallet integration by Solana Mobile Seeker Connect / Mobile Wallet Adapter.
+Data provided by [CoinGecko](https://www.coingecko.com/en/api). Wallet integration by Solana Mobile Seeker Connect / Mobile Wallet Adapter.

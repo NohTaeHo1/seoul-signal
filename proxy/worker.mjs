@@ -1,4 +1,4 @@
-// Small read-only proxy between the Android app and the Coingecko API.
+// Small read-only proxy between the Android app and the CoinGecko API.
 // The app never holds an API key: the key lives only in this proxy's environment (COINGECKO_API_KEY).
 // Only a fixed set of Solana onchain endpoints is exposed, inputs are validated, and responses are cached briefly.
 //
@@ -120,7 +120,7 @@ export async function handle(request, env) {
         for (const programId of TOKEN_PROGRAMS) out.push(...(await balances(env, a[0], programId)));
         return json(200, { owner: a[0], tokens: out }, 30);
       }
-      // today's trending Solana pools on Coingecko (a starting list for a wallet with nothing to watch yet)
+      // today's trending Solana pools on CoinGecko (a starting list for a wallet with nothing to watch yet)
       case '/v1/trending':
         return json(200, await cg(env, '/onchain/networks/solana/trending_pools', 300), 300);
       // Seeker Genesis Tokens held by a wallet, checked onchain: Token-2022 mints that are members of the SGT group
