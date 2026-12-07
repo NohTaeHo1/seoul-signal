@@ -29,7 +29,7 @@ Long-tail tokens on Solana can lose most of their liquidity in minutes. Holders 
 | Alarm | Fires when (Normal) | Sensitive |
 |---|---|---|
 | Liquidity pulled | 25% of the main pool's USD liquidity left between two checks **beyond what the price move explains** (same pool; see below) | 5% |
-| Sell pressure | in the last hour, by trades: sells 2x buys and sellers 1.5x buyers, at least 30 trades; **or** by dollars: USD sold 3x USD bought, at least $5K sold | 1.3x / 10 trades, or 1.5x / $500 |
+| Sell pressure | in the last hour, by trades ("sellers outnumber buyers"): sells 2x buys and sellers 1.5x buyers, at least 30 trades, unless the dollar totals (over at least 30 minutes of trades) show net buying; **or** by dollars ("selling outweighs buying"): USD sold 3x USD bought, at least $5K sold | 1.3x / 10 trades, or 1.5x / $500 |
 | Large sell | one sell in the last hour worth at least 5% of the main pool's liquidity (and at least $1K) | 2% / $200 |
 | Sharp drop | main pool price down 20% in an hour | 5% |
 | Holder shift | top 10 wallets' share of supply moves 10 points, either way: up means supply is concentrating, down means large holders are exiting | 2 points |

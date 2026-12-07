@@ -66,8 +66,18 @@ class RulesTest {
         // seen live (QST, 12/7): 132 sells vs 66 buys by count, but $8.1K sold vs $9.3K bought over the full hour
         val retailSellingIntoWhale = snap(buys = 66, sells = 132, buyers = 48, sellers = 95, sellUsd = 8_100.0, buyUsd = 9_300.0)
         assertTrue(AlarmKind.SELL_PRESSURE !in kinds(null, retailSellingIntoWhale))
-        // if the dollar totals only cover part of the hour, they can't overrule the hourly counts
+        // seen live (HKR, 12/7): the same pattern over the last 49 minutes of trades still counts as net buying
+        assertTrue(AlarmKind.SELL_PRESSURE !in kinds(null, retailSellingIntoWhale.copy(tradesWindowMin = 49)))
+        // but a few minutes of a busy pool's trades can't overrule the hourly counts
         assertTrue(AlarmKind.SELL_PRESSURE in kinds(null, retailSellingIntoWhale.copy(tradesWindowMin = 8)))
+    }
+
+    @Test
+    fun sellPressureTitleSaysWhichSideFired() {
+        val byCount = Rules.alarms(null, snap(buys = 20, sells = 60, buyers = 15, sellers = 40), Sensitivity.NORMAL).single { it.kind == AlarmKind.SELL_PRESSURE }
+        assertTrue(byCount.title.endsWith("sellers outnumber buyers"))
+        val byValue = Rules.alarms(null, snap(buys = 50, sells = 10, buyers = 45, sellers = 3, sellUsd = 40_000.0, buyUsd = 6_000.0), Sensitivity.NORMAL).single { it.kind == AlarmKind.SELL_PRESSURE }
+        assertTrue(byValue.title.endsWith("selling outweighs buying"))
     }
 
     @Test

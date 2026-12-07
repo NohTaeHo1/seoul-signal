@@ -305,7 +305,7 @@ def main():
             tap_node(exp, "expand alarm group")
             time.sleep(2)
             ns = screen()
-        note = find(ns, text=r"^[^ ]+: (selling outweighs|one wallet sold|down \d|liquidity pulled|large holders|supply is)")
+        note = find(ns, text=r"^[^ ]+: (selling outweighs|sellers outnumber|one wallet sold|down \d|liquidity pulled|large holders|supply is)")
         if note:
             tap_node(note, "notification")
             time.sleep(4)

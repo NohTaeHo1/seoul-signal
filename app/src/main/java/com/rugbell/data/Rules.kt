@@ -8,6 +8,8 @@ import kotlin.math.sqrt
 
 object Rules {
     private const val DAY_MS = 24L * 60 * 60 * 1000
+    /** Dollar totals behind a net-buying veto must cover at least this many minutes of the hour. */
+    private const val MIN_VETO_WINDOW_MIN = 30
 
     fun warnings(s: TokenSnap, nowMs: Long = System.currentTimeMillis()): List<Warning> {
         val out = mutableListOf<Warning>()
@@ -64,9 +66,10 @@ object Rules {
         // sell pressure: by count (many wallets selling) or by value (a few wallets selling a lot)
         val sells = cur.sells1h ?: 0
         val buys = cur.buys1h ?: 0
-        // many small sellers into a few big buyers is not "selling outweighs buying": when the dollar totals cover the
-        // full hour and show net buying, the count rule stays quiet
-        val netBuyingByValue = cur.sellUsd1h != null && cur.buyUsd1h != null && cur.tradesWindowMin == null && cur.sellUsd1h < cur.buyUsd1h
+        // many small sellers into a few big buyers is not sell pressure: when the dollar totals cover at least half the
+        // hour and show net buying, the count rule stays quiet (a few minutes of a busy pool's trades can't overrule it)
+        val dollarsCoverEnough = cur.tradesWindowMin == null || cur.tradesWindowMin >= MIN_VETO_WINDOW_MIN
+        val netBuyingByValue = cur.sellUsd1h != null && cur.buyUsd1h != null && dollarsCoverEnough && cur.sellUsd1h < cur.buyUsd1h
         val byCount = !netBuyingByValue && sells + buys >= sens.minTrades1h && run {
             val ratio = if (buys == 0) sells.toDouble() else sells.toDouble() / buys
             val sellers = cur.sellers1h ?: 0
@@ -87,7 +90,9 @@ object Rules {
                 }
                 append(".")
             }
-            out += Alarm(cur.mint, cur.symbol, AlarmKind.SELL_PRESSURE, "${cur.symbol}: selling outweighs buying", detail)
+            // the title says which side fired: dollars (a few wallets selling a lot) or counts (many wallets selling)
+            val title = if (byValue) "${cur.symbol}: selling outweighs buying" else "${cur.symbol}: sellers outnumber buyers"
+            out += Alarm(cur.mint, cur.symbol, AlarmKind.SELL_PRESSURE, title, detail)
         }
         val maxSell = cur.maxSellUsd1h
         val liq = cur.liquidityUsd

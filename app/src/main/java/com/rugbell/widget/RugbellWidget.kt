@@ -44,8 +44,9 @@ class RugbellWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val store = Store(context)
         val now = System.currentTimeMillis()
-        // latest alarm per token in the last 6 hours: its kind is the reason shown on the row
-        val recentAlarms = store.alarms.filter { now - it.atMs < 6 * 60 * 60 * 1000 }.groupBy { it.mint }.mapValues { (_, list) -> list.maxBy { it.atMs } }
+        // the most serious alarm per token in the last 6 hours: its kind is the reason shown on the row
+        val recentAlarms = store.alarms.filter { now - it.atMs < 6 * 60 * 60 * 1000 }.groupBy { it.mint }
+            .mapValues { (_, list) -> list.minWith(compareBy<Alarm> { SEVERITY.indexOf(it.kind) }.thenByDescending { it.atMs }) }
         val rows = store.watchlist.mapNotNull { store.snapshot(it) }
             .map { Row3(it, status(it, recentAlarms[it.mint])) }
             .sortedBy { it.status.rank }
@@ -104,12 +105,15 @@ class RugbellWidget : GlanceAppWidget() {
                     Text("1h " + Rules.signedPct(r.t.change1hPct) + " · liq " + Rules.usd(r.t.liquidityUsd), style = TextStyle(color = muted, fontSize = 11.sp), maxLines = 1)
                 }
             }
-            Spacer(GlanceModifier.height(4.dp))
+            Spacer(GlanceModifier.defaultWeight())
             Text("Data provided by CoinGecko", style = TextStyle(color = muted, fontSize = 9.sp))
         }
     }
 
     companion object {
+        /** Most serious first: an emptied pool or a crash matters more than one big sell or a lopsided hour. */
+        private val SEVERITY = listOf(AlarmKind.LIQUIDITY_PULLED, AlarmKind.PRICE_DROP, AlarmKind.LARGE_SELL, AlarmKind.SELL_PRESSURE, AlarmKind.HOLDER_SHIFT)
+
         suspend fun refresh(context: Context) {
             runCatching { RugbellWidget().updateAll(context) }
         }
