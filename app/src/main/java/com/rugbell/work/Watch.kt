@@ -81,6 +81,7 @@ object Alarms {
         )
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_bell)
+            .setColor(ACCENT)
             .setContentTitle(a.title)
             .setContentText(a.detail)
             .setStyle(NotificationCompat.BigTextStyle().bigText(a.detail + "\nData provided by CoinGecko"))
@@ -115,6 +116,7 @@ object Alarms {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val summary = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_bell)
+            .setColor(ACCENT)
             .setContentTitle("${titles.size} rug alarms")
             .setContentText(titles.map { it.substringBefore(':') }.distinct().joinToString(", "))
             .setStyle(inbox)
@@ -131,5 +133,6 @@ object Alarms {
     }
 
     private const val GROUP = "rug_alarms"
+    private val ACCENT = 0xFFFFB547.toInt() // the bell's amber, for the notification icon circle
     private const val SUMMARY_ID = 0x5247 // "RG"
 }

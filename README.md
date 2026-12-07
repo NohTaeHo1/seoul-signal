@@ -10,7 +10,7 @@ A native Android app for Solana Mobile (Seeker), built for the Long Tail hackath
 |---|---|---|---|
 | <img src="docs/screenshots/1-alarms.png" width="200" alt="Home screen: recent alarms and risk cards"> | <img src="docs/screenshots/2-notifications.png" width="200" alt="Alarm notifications grouped"> | <img src="docs/screenshots/3-widget.png" width="200" alt="Home screen widget with the riskiest tokens"> | <img src="docs/screenshots/4-detail.png" width="200" alt="Token detail opened from a notification"> |
 
-Screenshots from the CI demo run (Android emulator, MWA Fake Wallet, live CoinGecko data on Dec 7, 2026).
+Screenshots from the CI demo run (Android emulator, MWA Fake Wallet, live CoinGecko data on Dec 7, 2026, build v0.2.4).
 
 ## The problem
 
