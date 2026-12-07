@@ -6,6 +6,9 @@ plugins {
 // The app talks only to our proxy; the CoinGecko key never ships in the APK.
 // Pass the deployed proxy with -PproxyUrl=https://... ; the default is the emulator's view of a proxy on the host.
 val proxyUrl: String = (project.findProperty("proxyUrl") as String?) ?: "http://10.0.2.2:8787"
+// -PappVersion=1.2.3 from the release workflow; versionCode follows it (1.2.3 -> 10203)
+val appVersion: String = (project.findProperty("appVersion") as String?) ?: "0.2.5"
+val appVersionCode: Int = appVersion.split(".").map { it.toIntOrNull() ?: 0 }.let { p -> p.getOrElse(0) { 0 } * 10000 + p.getOrElse(1) { 0 } * 100 + p.getOrElse(2) { 0 } }
 
 android {
     namespace = "com.rugbell"
@@ -15,8 +18,8 @@ android {
         applicationId = "com.rugbell"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = appVersionCode
+        versionName = appVersion
         buildConfigField("String", "PROXY_URL", "\"$proxyUrl\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

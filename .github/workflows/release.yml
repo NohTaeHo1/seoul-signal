@@ -1,0 +1,66 @@
+name: release
+
+# Builds the APK judges install, pointed at the deployed proxy, and publishes it as a GitHub release.
+# Run it from the Actions tab (or the API) once the proxy is live.
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, e.g. v1.0.0'
+        required: true
+      proxy_url:
+        description: 'Deployed proxy, e.g. https://rugbell-proxy.example.workers.dev (no trailing slash)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      TAG: ${{ inputs.tag }}
+      PROXY_URL: ${{ inputs.proxy_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the inputs and that the proxy answers
+        run: |
+          echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag must look like v1.2.3"; exit 1; }
+          echo "$PROXY_URL" | grep -Eq '^https://[A-Za-z0-9.-]+$' || { echo "proxy_url must be https://host with no path or trailing slash"; exit 1; }
+          curl -sf "$PROXY_URL/health"
+          echo
+          # a real data call, so a proxy without its API key fails here instead of in the judges' hands
+          curl -sf "$PROXY_URL/v1/trending" -o /tmp/trending.json
+          head -c 200 /tmp/trending.json
+          echo
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests and release APK
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleRelease -PproxyUrl="$PROXY_URL" -PappVersion="${TAG#v}"
+          mkdir -p dist
+          cp app/build/outputs/apk/release/*.apk "dist/rugbell-$TAG.apk"
+          (cd dist && sha256sum *.apk > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Rugbell $TAG: rug alarms for the Solana tokens you hold. Native Android, built for Seeker."
+            echo
+            echo "Install: download rugbell-$TAG.apk on an Android phone (Android 8 or later) and open it; allow installs from your browser if asked."
+            echo "The app talks only to its own read-only proxy; no API key is inside the APK."
+            echo
+            echo "Data provided by CoinGecko (https://www.coingecko.com/en/api)."
+          } > dist/notes.md
+          gh release create "$TAG" dist/*.apk dist/SHA256SUMS.txt --title "Rugbell $TAG" --notes-file dist/notes.md --target "$GITHUB_SHA"

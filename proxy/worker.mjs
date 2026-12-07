@@ -49,28 +49,19 @@ function addrList(q) {
   return [...new Set(list)];
 }
 
-// Free public endpoints, tried in order. Shared hosting IPs (e.g. Workers) can be rate limited by one of them.
-const PUBLIC_RPCS = ['https://api.mainnet-beta.solana.com', 'https://solana-rpc.publicnode.com'];
-
+// Public mainnet RPC by default; set SOLANA_RPC_URL to use another endpoint.
+// (Checked 12/7: the keyless public alternatives refuse getTokenAccountsByOwner or Solana on their free plan.)
 async function rpc(env, method, params) {
-  const urls = env.SOLANA_RPC_URL ? [env.SOLANA_RPC_URL] : PUBLIC_RPCS;
-  let last = null;
-  for (const url of urls) {
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-      });
-      if (!res.ok) throw new Error('rpc ' + res.status);
-      const body = await res.json();
-      if (body.error) throw new Error('rpc ' + (body.error.message || 'error'));
-      return body.result;
-    } catch (e) {
-      last = e;
-    }
-  }
-  throw last;
+  const url = env.SOLANA_RPC_URL || 'https://api.mainnet-beta.solana.com';
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  });
+  if (!res.ok) throw new Error('rpc ' + res.status);
+  const body = await res.json();
+  if (body.error) throw new Error('rpc ' + (body.error.message || 'error'));
+  return body.result;
 }
 
 const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
