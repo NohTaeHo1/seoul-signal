@@ -15,7 +15,7 @@
     if (a >= 1e3) return '$' + (v / 1e3).toFixed(0) + 'k';
     return '$' + v.toFixed(0);
   }
-  function price(v) { v = num(v); if (v === null) return '–'; if (v >= 100) return '$' + v.toFixed(2); if (v >= 1) return '$' + v.toFixed(3); if (v >= 0.01) return '$' + v.toFixed(4); return '$' + v.toPrecision(3); }
+  function price(v) { v = num(v); if (v === null) return '–'; if (v >= 10) return '$' + v.toFixed(2); if (v >= 1) return '$' + v.toFixed(3); if (v >= 0.01) return '$' + v.toFixed(4); return '$' + v.toPrecision(3); }
   function pct(v, d) { v = num(v); if (v === null) return '–'; d = d === undefined ? 2 : d; return (v > 0 ? '+' : '') + v.toFixed(d) + '%'; }
   function cls(v) { v = num(v); return v === null ? '' : (v > 0 ? 'pos' : (v < 0 ? 'neg' : '')); }
   function count(v) { v = num(v); if (v === null) return '–'; if (v >= 1e6) return (v / 1e6).toFixed(2) + 'M'; if (v >= 1e3) return (v / 1e3).toFixed(1) + 'k'; return String(Math.round(v)); }
@@ -231,9 +231,11 @@
       for (var i = 0; i < 5; i++) { var v = get(i); if (v === null) { if (i > 1) break; continue; } d += (d ? 'L' : 'M') + X(i) + ',' + Y(v).toFixed(1); if (i > 1) last = [i, v]; }
       return { d: d, last: last };
     }
+    // Upbit sometimes lists a token under another ticker (MetaDAO is META2 because META was taken); show the CoinGecko symbol used in section 01
+    function cgSym(e) { var r = S.latest && e.coinId ? byId(e.coinId) : null; return r && r.symbol ? r.symbol : e.symbol; }
     evs.forEach(function (e, idx) {
       var lp = linePath(function (i) { return stepVal(e, i); });
-      var tip = esc(e.symbol) + ' · notice ' + esc(String(e.announcedAt).slice(0, 10)) + (num(e[K('Pre7')]) !== null ? ' · run-up ' + pct(e[K('Pre7')], 1) : '') + (lp.last ? ' · ' + esc(labels[lp.last[0]].replace(/ \(n=\d+\)/, '')) + ' ' + pct(lp.last[1], 1) + bTxt : ' · too recent');
+      var tip = esc(cgSym(e)) + ' · notice ' + esc(String(e.announcedAt).slice(0, 10)) + (num(e[K('Pre7')]) !== null ? ' · run-up ' + pct(e[K('Pre7')], 1) : '') + (lp.last ? ' · ' + esc(labels[lp.last[0]].replace(/ \(n=\d+\)/, '')) + ' ' + pct(lp.last[1], 1) + bTxt : ' · too recent');
       g += '<path class="ev" data-i="' + idx + '" d="' + lp.d + '" vector-effect="non-scaling-stroke"><title>' + tip + '</title></path>';
     });
     var med = linePath(function (i) { return median(evs.map(function (e) { return stepVal(e, i); })); });
@@ -261,7 +263,7 @@
     // 7-day peak; the day-30 fade from that peak goes in the tooltip
     function plainPeak(e) { var v = num(e.rPeak7), f = num(e.fade30); return '<td class="num ' + cls(v) + '"' + (f === null ? '' : ' title="Day 30 stood ' + pct(f, 0) + ' from this peak"') + '>' + (v === null ? '<span style="color:var(--dim)">–</span>' : pct(v, 0)) + '</td>'; }
     evs.forEach(function (e, idx) {
-      h += '<tr data-i="' + idx + '"><td><div class="tok">' + (e.image ? '<img src="' + esc(e.image) + '" alt="" loading="lazy">' : '') + '<div><b>' + esc(e.symbol) + '</b><span>' + esc(e.name) + '</span></div></div></td>' +
+      h += '<tr data-i="' + idx + '"><td><div class="tok">' + (e.image ? '<img src="' + esc(e.image) + '" alt="" loading="lazy">' : '') + '<div><b>' + esc(cgSym(e)) + '</b><span>' + esc(e.name) + (cgSym(e) !== e.symbol ? ' · Upbit ticker ' + esc(e.symbol) : '') + '</span></div></div></td>' +
         '<td>' + (e.url ? '<a href="' + esc(e.url) + '" target="_blank" rel="noopener">' : '') + esc(String(e.announcedAt).slice(0, 10)) + (e.url ? '</a>' : '') + ' <span class="kindtag">' + (e.kind === 'krw_added' ? 'KRW added' : 'new listing') + '</span>' + (e.newToken ? ' <span class="flag" title="CoinGecko price history starts ' + e.tokenAgeDays + ' days before the notice">launched ' + e.tokenAgeDays + 'd before</span>' : '') + '</td>' +
         cell(e, 'Pre7') + cell(e, '1') + cell(e, '7') + cell(e, '30') + cell(e, 'Now') +
         plainPeak(e) +
@@ -295,7 +297,9 @@
     function Y(v) { return 220 - (v - lo) / (hi - lo) * 200; }
     function path(arr) { var d = ''; arr.forEach(function (v, i) { if (v === null) return; d += (d ? 'L' : 'M') + X(xs[i]).toFixed(1) + ',' + Y(v).toFixed(1); }); return d; }
     var g = '';
-    [lo + pad, 0, hi - pad].forEach(function (v) { g += '<line x1="40" x2="980" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#263044" stroke-width="1"/><text x="34" y="' + (Y(v) + 4) + '" fill="#5d6a80" font-size="11" text-anchor="end">' + v.toFixed(1) + '%</text>'; });
+    // min, 0 and max; when the data never goes below 0 the min is 0 itself, so drop labels that would print the same value
+    var seen = {};
+    [lo + pad, 0, hi - pad].filter(function (v) { var k = (Math.abs(v) < 0.05 ? 0 : v).toFixed(1); if (seen[k]) return false; seen[k] = true; return true; }).forEach(function (v) { g += '<line x1="40" x2="980" y1="' + Y(v) + '" y2="' + Y(v) + '" stroke="#263044" stroke-width="1"/><text x="34" y="' + (Y(v) + 4) + '" fill="#5d6a80" font-size="11" text-anchor="end">' + (Math.abs(v) < 0.05 ? 0 : v).toFixed(1) + '%</text>'; });
     // series colors are identities, not directions: baseline neutral (as on the share card), SOL violet; red/teal stay reserved for down/up
     g += '<path d="' + path(a) + '" fill="none" stroke="#e8edf5" stroke-width="2.2" vector-effect="non-scaling-stroke"/>';
     g += '<path d="' + path(b) + '" fill="none" stroke="#9d8cff" stroke-width="2.2" vector-effect="non-scaling-stroke"/>';
