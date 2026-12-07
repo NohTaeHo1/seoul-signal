@@ -1,0 +1,54 @@
+name: keeper
+
+# Backup for the hourly schedule in snapshot.yml. GitHub's cron has no delivery guarantee, and this repo's
+# schedule did not fire at all on its first day. One keeper run wakes at hh:35 UTC, starts snapshot.yml unless
+# a snapshot started in the last 40 minutes (so a working schedule is never doubled), repeats five times,
+# then hands over to the next keeper run. It stops by itself after STOP_AFTER.
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: keeper
+  cancel-in-progress: false
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      STOP_AFTER: '2026-12-23T00:00:00Z'
+    steps:
+      - name: Start a snapshot once an hour, five times
+        run: |
+          stop=$(date -u -d "$STOP_AFTER" +%s)
+          for i in 1 2 3 4 5; do
+            if [ "$(date -u +%s)" -ge "$stop" ]; then echo "past $STOP_AFTER, stopping"; exit 0; fi
+            min=$((10#$(date -u +%M))); sec=$((10#$(date -u +%S)))
+            wait=$(( ((35 - min + 60) % 60) * 60 - sec ))
+            if [ "$wait" -le 0 ]; then wait=$(( wait + 3600 )); fi
+            echo "run $i: waiting ${wait}s for hh:35 UTC"
+            sleep "$wait"
+            last=$(gh run list -R "$REPO" -w snapshot.yml -L 1 --json createdAt -q '.[0].createdAt')
+            age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+            if [ "$age" -lt 2400 ]; then
+              echo "a snapshot started ${age}s ago, skipping"
+            else
+              h=$((10#$(date -u +%H)))
+              if [ $((h % 6)) -eq 0 ]; then mode=full; else mode=light; fi
+              gh workflow run snapshot.yml -R "$REPO" --ref main -f mode="$mode"
+              echo "snapshot started (mode $mode)"
+            fi
+          done
+
+      - name: Hand over to the next keeper run
+        run: |
+          if [ "$(date -u +%s)" -lt "$(date -u -d "$STOP_AFTER" +%s)" ]; then
+            gh workflow run keeper.yml -R "$REPO" --ref main
+            echo "next keeper run started"
+          fi
