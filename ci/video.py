@@ -47,20 +47,29 @@ def duration(path):
         return 0.0
 
 
-def text_file(name, text, width):
-    p = os.path.join(OUT, name)
-    with open(p, "w", encoding="utf-8") as f:
-        f.write("\n".join(line for para in text.split("\n") for line in (textwrap.wrap(para, width) or [""])))
-    return p
+def wrap(text, width):
+    return [line for para in text.split("\n") for line in (textwrap.wrap(para, width) or [""])]
+
+
+def lines_filter(name, lines, size, color, y0, step):
+    """One drawtext per line, each centred: newlines inside a single drawtext render as boxes on the CI's ffmpeg."""
+    out = []
+    for k, line in enumerate(lines):
+        if not line.strip():
+            continue
+        p = os.path.join(OUT, "%s_%d.txt" % (name, k))
+        with open(p, "w", encoding="utf-8") as f:
+            f.write(line)
+        out.append(f"drawtext={FONT}:textfile={p}:expansion=none:fontsize={size}:fontcolor={color}:x=(w-tw)/2:y={y0}+{k * step}")
+    return ",".join(out)
 
 
 def card(name, title, body, seconds):
-    t = text_file(name + "_t.txt", title, 22)
-    b = text_file(name + "_b.txt", body, 36)
     a_in, a_dur = audio_input("nar_%s.wav" % name)
     seconds = max(seconds, a_dur + 0.6)
-    vf = (f"drawtext={FONT}:textfile={t}:expansion=none:fontsize=56:fontcolor={ACCENT}:x=(w-tw)/2:y=h*0.36,"
-          f"drawtext={FONT}:textfile={b}:expansion=none:fontsize=28:fontcolor=0xE8EDF5:line_spacing=14:x=(w-tw)/2:y=h*0.36+110")
+    y0 = int(H * 0.36)
+    vf = (lines_filter(name + "_t", wrap(title, 22), 56, ACCENT, y0, 70) + "," +
+          lines_filter(name + "_b", wrap(body, 38), 28, "0xE8EDF5", y0 + 110, 44))
     out = os.path.join(OUT, name + ".mp4")
     ok = run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"color=c={BG}:s={W}x{H}:d={seconds:.2f}", *a_in,
               "-filter_complex", f"[0:v]{vf}[v];[1:a]aresample=48000,apad[a]", "-map", "[v]", "-map", "[a]", "-shortest", *ENC, out])
@@ -68,9 +77,8 @@ def card(name, title, body, seconds):
 
 
 def segment(i, clip):
-    cap = text_file("cap_%02d.txt" % i, clip["caption"], 40)
-    lines = open(cap, encoding="utf-8").read().count("\n") + 1
-    box = 70 + 44 * lines
+    lines = wrap(clip["caption"], 40)
+    box = 70 + 44 * len(lines)
     speed = float(clip.get("speed") or 1.0)
     src = os.path.join(OUT, clip["file"])
     a_in, a_dur = audio_input("nar_%02d.wav" % i)
@@ -79,7 +87,7 @@ def segment(i, clip):
     vf = (f"setpts=PTS/{speed},fps=30,scale={W}:{H}:force_original_aspect_ratio=decrease,"
           f"pad={W}:{H}:(ow-iw)/2:(oh-ih)/2:color={BG},tpad=stop_mode=clone:stop_duration={hold:.2f},"
           f"drawbox=x=0:y=ih-{box}:w=iw:h={box}:color=black@0.78:t=fill,"
-          f"drawtext={FONT}:textfile={cap}:expansion=none:fontsize=29:fontcolor=white:line_spacing=14:x=(w-tw)/2:y=h-{box}+35")
+          + lines_filter("cap_%02d" % i, lines, 29, "white", H - box + 35, 44))
     out = os.path.join(OUT, "seg_%02d.mp4" % i)
     ok = run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, *a_in,
               "-filter_complex", f"[0:v]{vf}[v];[1:a]aresample=48000,apad[a]", "-map", "[v]", "-map", "[a]", "-shortest", *ENC, out])

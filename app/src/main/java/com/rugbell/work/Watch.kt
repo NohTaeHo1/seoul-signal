@@ -34,7 +34,7 @@ class WatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         val store = Store(applicationContext)
         if (store.watchlist.isEmpty()) return Result.success()
         val r = Checker(Api(BuildConfig.PROXY_URL), store).run()
-        r.newAlarms.forEach { Alarms.post(applicationContext, it) }
+        Alarms.postAll(applicationContext, r.newAlarms)
         RugbellWidget.refresh(applicationContext)
         return if (r.error != null) Result.retry() else Result.success()
     }
@@ -88,10 +88,48 @@ object Alarms {
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setContentIntent(open)
             .setAutoCancel(true)
+            .setGroup(GROUP)
             .build()
         try {
             NotificationManagerCompat.from(ctx).notify((a.mint + a.kind.name).hashCode(), n)
         } catch (_: SecurityException) {
         }
     }
+
+    /**
+     * Posts a batch of alarms, then one summary for the group. Without our own summary Android groups them itself and
+     * a tap on the group opens the app's start screen; with it, each alarm in the expanded group opens its own token.
+     */
+    fun postAll(ctx: Context, alarms: List<Alarm>) {
+        if (alarms.isEmpty() || !canPost(ctx)) return
+        alarms.forEach { post(ctx, it) }
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        // notify() is asynchronous, so the batch may not be listed as active yet: merge both
+        val titles = (nm.activeNotifications.filter { it.notification.group == GROUP && it.id != SUMMARY_ID }
+            .mapNotNull { it.notification.extras.getCharSequence(android.app.Notification.EXTRA_TITLE)?.toString() } + alarms.map { it.title })
+            .distinct()
+        if (titles.size < 2) return
+        val inbox = NotificationCompat.InboxStyle().setSummaryText("Data by Coingecko API")
+        titles.take(6).forEach { inbox.addLine(it) }
+        val home = PendingIntent.getActivity(ctx, SUMMARY_ID, Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val summary = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(R.drawable.ic_bell)
+            .setContentTitle("${titles.size} rug alarms")
+            .setContentText(titles.map { it.substringBefore(':') }.distinct().joinToString(", "))
+            .setStyle(inbox)
+            .setGroup(GROUP)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setContentIntent(home)
+            .setAutoCancel(true)
+            .build()
+        try {
+            NotificationManagerCompat.from(ctx).notify(SUMMARY_ID, summary)
+        } catch (_: SecurityException) {
+        }
+    }
+
+    private const val GROUP = "rug_alarms"
+    private const val SUMMARY_ID = 0x5247 // "RG"
 }

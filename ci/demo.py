@@ -105,17 +105,17 @@ def tap_node(n, why):
     shell("input tap %d %d" % (n["cx"], n["cy"]))
 
 
-def tap(rid=None, text=None, why="", tries=10, wait=2.5, edge=False):
+def tap(rid=None, text=None, why="", tries=10, wait=2.5, edge=False, up=False):
     for _ in range(tries):
         n = find(nodes(dump()), rid, text)
         # skip a match in our scrolling list that sits on the bottom edge (under the gesture bar): scroll it up first.
         # edge=True for fixed sheets (the launcher's prompt), whose buttons live near the bottom and don't scroll.
-        if n and (edge or n["cy"] < 2150):
+        if n and (edge or 200 < n["cy"] < 2150):
             tap_node(n, why or rid or text)
             time.sleep(wait)
             return True
-        # the element may be below the fold
-        shell("input swipe 540 1700 540 900 300")
+        # the element may be below the fold (or above it, when searching upwards)
+        shell("input swipe 540 900 540 1500 300" if up else "input swipe 540 1700 540 900 300")
         time.sleep(1.5)
     log("could not find %s" % (rid or text))
     return False
@@ -146,8 +146,11 @@ def share(text):
 
 def pin_widget():
     """Ask the launcher to pin the home screen widget, accept its prompt, and show the home screen."""
-    scroll_top()
-    if not tap(rid="pin_widget", why="add widget", wait=3):
+    # the button sits in the settings card at the very end of the list: come from the bottom
+    for _ in range(12):
+        shell("input swipe 540 1900 540 500 150")
+    time.sleep(1.5)
+    if not tap(rid="pin_widget", why="add widget", wait=3, tries=1) and not tap(rid="pin_widget", why="add widget", wait=3, tries=6, up=True):
         return False
     snap("widget_prompt")
     ok = False
@@ -245,7 +248,7 @@ def main():
         share("aping $JOB here, CA: " + JOB)
     snap("shared_job")
 
-    with Clip("Or paste a mint address.", speed=1.5):
+    with Clip("Or paste a mint address.", speed=2.5):
         tap(rid="paste", why="paste box")
         shell("input text " + MIHAO)
         time.sleep(1)
@@ -270,13 +273,19 @@ def main():
         time.sleep(2.5)
     snap("cards")
 
-    with Clip("A home screen widget shows the riskiest tokens first.", speed=1.3, hold=2.5):
+    with Clip("A home screen widget shows the riskiest tokens first.", speed=1.8, hold=2.5):
         ok_widget = pin_widget()
 
     with Clip("Every 15 minutes in the background, even with the app closed, alarms arrive as notifications. Tap one to see why.", hold=2):
         shell("cmd statusbar expand-notifications")
         time.sleep(3)
         ns = snap("notifications")
+        # a collapsed group opens the app's start screen when tapped: expand it so each alarm opens its own token
+        exp = find(ns, rid="expand_button")
+        if exp:
+            tap_node(exp, "expand alarm group")
+            time.sleep(2)
+            ns = nodes(dump())
         note = find(ns, text=r"^[^ ]+: (selling outweighs|one wallet sold|down \d|liquidity pulled|large holders|supply is)")
         if note:
             tap_node(note, "notification")

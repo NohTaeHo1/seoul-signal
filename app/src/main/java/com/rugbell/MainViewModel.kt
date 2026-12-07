@@ -166,7 +166,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private suspend fun checkNow() {
         val r = checker.run()
-        r.newAlarms.forEach { Alarms.post(getApplication(), it) }
+        Alarms.postAll(getApplication(), r.newAlarms)
         com.rugbell.widget.RugbellWidget.refresh(getApplication())
         val snaps = store.watchlist.mapNotNull { r.snaps[it] ?: store.snapshot(it) }
         _ui.update {
