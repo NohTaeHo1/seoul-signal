@@ -2,7 +2,7 @@ name: snapshot
 
 on:
   schedule:
-    - cron: '17 * * * *'     # hourly light refresh (prices, Korean tickers, DEX prices)
+    - cron: '23 * * * *'     # hourly light refresh (prices, Korean tickers, DEX prices)
   workflow_dispatch:
     inputs:
       mode:
