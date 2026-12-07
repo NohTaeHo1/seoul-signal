@@ -25,7 +25,7 @@ class Checker(private val api: Api, private val store: Store) {
             // who is selling, in dollars: the main pool's trades in the last hour
             cur.poolAddress?.let { pool ->
                 runCatching { api.trades(pool, nowMs) }.getOrNull()?.let { t ->
-                    cur = cur.copy(sellUsd1h = t.sellUsd1h, buyUsd1h = t.buyUsd1h, maxSellUsd1h = t.maxSellUsd1h)
+                    cur = cur.copy(sellUsd1h = t.sellUsd1h, buyUsd1h = t.buyUsd1h, maxSellUsd1h = t.maxSellUsd1h, tradesWindowMin = t.windowMin)
                 }
             }
             // holders and authorities change slowly: refresh them at most hourly, otherwise carry them over

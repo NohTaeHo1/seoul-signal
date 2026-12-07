@@ -77,24 +77,30 @@ class Api(private val baseUrl: String) {
         return out.distinct()
     }
 
-    data class TradeStats(val sellUsd1h: Double, val buyUsd1h: Double, val maxSellUsd1h: Double)
+    /** [windowMin] is set when the trades returned cover less than the hour (a busy pool: the API caps the list). */
+    data class TradeStats(val sellUsd1h: Double, val buyUsd1h: Double, val maxSellUsd1h: Double, val windowMin: Int?)
 
     /** The main pool's trades in the last hour (from its most recent trades): USD sold, USD bought, largest sell. */
     suspend fun trades(pool: String, nowMs: Long = System.currentTimeMillis()): TradeStats {
         var sell = 0.0
         var buy = 0.0
         var maxSell = 0.0
+        var count = 0
+        var oldest = Long.MAX_VALUE
         get("/v1/trades?pool=" + enc(pool)).optJSONArray("data")?.forEachObject { t ->
             val a = t.optJSONObject("attributes") ?: return@forEachObject
             val ts = runCatching { OffsetDateTime.parse(a.optString("block_timestamp")).toInstant().toEpochMilli() }.getOrNull() ?: return@forEachObject
-            if (nowMs - ts > 60 * 60 * 1000) return@forEachObject
+            count++
+            if (ts < oldest) oldest = ts
+            if (nowMs - ts > HOUR_MS || a.optBoolean("is_anomalous", false)) return@forEachObject
             val usd = a.optDoubleOrNull("volume_in_usd") ?: return@forEachObject
             when (a.optString("kind")) {
                 "sell" -> { sell += usd; if (usd > maxSell) maxSell = usd }
                 "buy" -> buy += usd
             }
         }
-        return TradeStats(sell, buy, maxSell)
+        val truncated = count >= TRADES_CAP && nowMs - oldest < HOUR_MS
+        return TradeStats(sell, buy, maxSell, if (truncated) ((nowMs - oldest) / 60_000).toInt().coerceAtLeast(1) else null)
     }
 
     /** Base tokens of today's trending Solana pools on Coingecko, for trying the app without a funded wallet. */
@@ -160,6 +166,9 @@ class Api(private val baseUrl: String) {
             "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
         )
         const val WSOL = "So11111111111111111111111111111111111111112"
+        private const val HOUR_MS = 60 * 60 * 1000L
+        /** Coingecko returns at most the latest 300 trades of a pool (seen in CI samples: exactly 300 for a busy pool). */
+        private const val TRADES_CAP = 300
         /** SKR, the Solana Mobile ecosystem token (docs.solanamobile.com/solana-mobile-stack/skr) */
         const val SKR = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
         private val B58 = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")

@@ -104,7 +104,7 @@ def tap_node(n, why):
     shell("input tap %d %d" % (n["cx"], n["cy"]))
 
 
-def tap(rid=None, text=None, why="", tries=6, wait=2.5):
+def tap(rid=None, text=None, why="", tries=10, wait=2.5):
     for _ in range(tries):
         n = find(nodes(dump()), rid, text)
         if n:
@@ -157,7 +157,7 @@ def pin_widget():
 
 
 def scroll_top():
-    for _ in range(4):
+    for _ in range(8):
         shell("input swipe 540 700 540 1900 200")
     time.sleep(1)
 
@@ -194,8 +194,9 @@ def main():
     tap(rid="add", why="watch", wait=6)
     snap("pasted_mihao")
     share("two more from the group chat: " + ORE + " and " + BP)
-    scroll_top()
     tap(rid="sens_SENSITIVE", why="sensitive")
+    snap("sensitivity")
+    scroll_top()
     tap(rid="refresh", why="check now", wait=8)
     snap("checked")
     shell("input swipe 540 1700 540 700 400")
@@ -216,6 +217,7 @@ def main():
     snap("notifications")
     shell("cmd statusbar collapse")
     time.sleep(1)
+    scroll_top()
     tap(text=r"^(JOB|MIHAO|ORE|BP)$", why="token detail", wait=3)
     snap("detail")
     shell("input keyevent KEYCODE_BACK")

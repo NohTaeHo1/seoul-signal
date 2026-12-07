@@ -1,5 +1,7 @@
 package com.rugbell.data
 
+import java.math.BigDecimal
+import java.math.MathContext
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -76,7 +78,10 @@ object Rules {
             val detail = buildString {
                 append("Last hour: $sells sells vs $buys buys")
                 if (cur.sellers1h != null && cur.buyers1h != null) append(", ${cur.sellers1h} sellers vs ${cur.buyers1h} buyers")
-                if (cur.sellUsd1h != null && cur.buyUsd1h != null) append("; ${usd(sellUsd)} sold vs ${usd(buyUsd)} bought")
+                if (cur.sellUsd1h != null && cur.buyUsd1h != null) {
+                    append("; ${usd(sellUsd)} sold vs ${usd(buyUsd)} bought")
+                    cur.tradesWindowMin?.let { append(" in the last $it min of trades") }
+                }
                 append(".")
             }
             out += Alarm(cur.mint, cur.symbol, AlarmKind.SELL_PRESSURE, "${cur.symbol}: selling outweighs buying", detail)
@@ -113,8 +118,13 @@ object Rules {
         v == null -> "n/a"
         v >= 1 -> String.format(Locale.US, "$%.4f", v)
         v >= 0.0001 -> String.format(Locale.US, "$%.6f", v)
-        else -> String.format(Locale.US, "$%.3e", v)
+        v <= 0 -> "$0"
+        // tiny meme prices: four significant digits, no exponent ($0.00001543)
+        else -> "$" + BigDecimal(v).round(MathContext(4)).stripTrailingZeros().toPlainString()
     }
+
+    /** "1h", or "last 24 min" when a busy pool's trade list doesn't reach back a full hour. */
+    fun tradesSpan(s: TokenSnap): String = s.tradesWindowMin?.let { "last $it min" } ?: "1h"
 
     fun pct(v: Double): String = String.format(Locale.US, "%.1f%%", v)
 

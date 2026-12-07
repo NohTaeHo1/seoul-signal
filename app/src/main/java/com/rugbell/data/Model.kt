@@ -23,6 +23,8 @@ data class TokenSnap(
     val sellUsd1h: Double? = null,
     val buyUsd1h: Double? = null,
     val maxSellUsd1h: Double? = null,
+    /** Minutes of trades behind the dollar totals when a busy pool's list doesn't reach back a full hour; null = the full hour. */
+    val tradesWindowMin: Int? = null,
     val holders: Long? = null,
     val top10Pct: Double? = null,
     val mintAuthority: Boolean? = null,

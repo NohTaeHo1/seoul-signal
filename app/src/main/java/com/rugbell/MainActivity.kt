@@ -165,12 +165,37 @@ fun Home(
         }
         item { WalletCard(state, onConnect, onVerify, onDisconnect) }
         state.message?.let { m -> item { Text(m, Modifier.testTag("message"), style = MaterialTheme.typography.bodySmall) } }
+        // what matters first: is anything wrong with what I hold?
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Watching ${state.tokens.size + state.pending.size}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (state.lastCheckMs > 0) "checked ${Rules.ago(System.currentTimeMillis() - state.lastCheckMs)} ago" else "not checked yet",
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = onRefresh, enabled = !state.busy, modifier = Modifier.testTag("refresh")) { Text("Check now") }
+            }
+        }
+        if (state.tokens.isEmpty() && state.pending.isEmpty()) {
+            item {
+                Text("Nothing watched yet. Connect a wallet to import what you hold, share a token to Rugbell, or start with today's trending tokens.",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onStarter, enabled = !state.busy, modifier = Modifier.padding(top = 6.dp).testTag("starter")) {
+                    Text("Try it with today's trending Solana tokens + SKR")
+                }
+            }
+        }
+        val recent = state.alarms.filter { System.currentTimeMillis() - it.atMs < 24 * 60 * 60 * 1000 }
+        if (recent.isNotEmpty()) {
+            item { Text("Alarms in the last 24 hours", fontWeight = FontWeight.SemiBold) }
+            items(recent.take(3), key = { "a" + it.mint + it.kind + it.atMs }) { a -> AlarmRow(a) { onOpen(a.mint) } }
+            if (recent.size > 3) item { Text("+${recent.size - 3} more on the token cards below", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        items(state.tokens, key = { it.mint }) { t -> TokenCard(t, state.alarms.any { it.mint == t.mint && System.currentTimeMillis() - it.atMs < 6 * 3600_000 }, { onOpen(t.mint) }, { onRemove(t.mint) }) }
+        item {
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Add a token", fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Share a token or DEX link to Rugbell from any app, or paste a mint address.",
+                        "Share a post, contract address or DEX link to Rugbell from any app, or paste a mint address.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     OutlinedTextField(
@@ -182,39 +207,21 @@ fun Home(
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Alarm sensitivity", style = MaterialTheme.typography.bodySmall)
-                Sensitivity.entries.forEach { s ->
-                    FilterChip(selected = state.sensitivity == s, onClick = { onSensitivity(s) }, label = { Text(s.label) }, modifier = Modifier.testTag("sens_" + s.name))
-                }
-            }
-            Text(thresholdText(state.sensitivity), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Watching ${state.tokens.size + state.pending.size}", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                Text(if (state.lastCheckMs > 0) "checked ${Rules.ago(System.currentTimeMillis() - state.lastCheckMs)} ago" else "not checked yet",
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                TextButton(onClick = onRefresh, enabled = !state.busy, modifier = Modifier.testTag("refresh")) { Text("Check now") }
-            }
-            Text("Checks again every 15 minutes in the background, even when the app is closed.",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = onPinWidget, modifier = Modifier.testTag("pin_widget")) { Text("Add the widget to your home screen") }
-        }
-        if (state.tokens.isEmpty() && state.pending.isEmpty()) {
-            item {
-                Text("Nothing watched yet. Connect a wallet to import what you hold, or add a token above.", style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(onClick = onStarter, enabled = !state.busy, modifier = Modifier.padding(top = 6.dp).testTag("starter")) {
-                    Text("Try it with today's trending Solana tokens + SKR")
+            Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Alarm sensitivity", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        Sensitivity.entries.forEach { s ->
+                            FilterChip(selected = state.sensitivity == s, onClick = { onSensitivity(s) }, label = { Text(s.label) }, modifier = Modifier.testTag("sens_" + s.name))
+                        }
+                    }
+                    Text(thresholdText(state.sensitivity), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Checks every 15 minutes in the background, even when the app is closed. The same alarm repeats at most every 2 hours.",
+                        style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = onPinWidget, modifier = Modifier.testTag("pin_widget")) { Text("Add the widget to your home screen") }
                 }
             }
         }
-        val recent = state.alarms.filter { System.currentTimeMillis() - it.atMs < 24 * 60 * 60 * 1000 }
-        if (recent.isNotEmpty()) {
-            item { Text("Alarms in the last 24 hours", fontWeight = FontWeight.SemiBold) }
-            items(recent.take(5), key = { "a" + it.mint + it.kind + it.atMs }) { a -> AlarmRow(a) { onOpen(a.mint) } }
-        }
-        items(state.tokens, key = { it.mint }) { t -> TokenCard(t, state.alarms.any { it.mint == t.mint && System.currentTimeMillis() - it.atMs < 6 * 3600_000 }, { onOpen(t.mint) }, { onRemove(t.mint) }) }
         item {
             HorizontalDivider()
             Text("Data by Coingecko API", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 12.dp))
@@ -230,7 +237,7 @@ private fun thresholdText(s: Sensitivity) =
 
 @Composable
 private fun WalletCard(state: UiState, onConnect: () -> Unit, onVerify: () -> Unit, onDisconnect: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
+    Card(modifier = Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.address == null) {
                 Text("Watch what you hold", fontWeight = FontWeight.SemiBold)
@@ -241,16 +248,22 @@ private fun WalletCard(state: UiState, onConnect: () -> Unit, onVerify: () -> Un
                 Text("Wallet ${state.address.take(4)}…${state.address.takeLast(4)}", fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("wallet"))
                 if (!state.verified) {
                     Text("Sign a message to prove ownership and import your tokens.", style = MaterialTheme.typography.bodySmall)
-                    Button(onClick = onVerify, enabled = !state.busy, modifier = Modifier.testTag("verify")) { Text("Sign in & import tokens") }
-                } else {
+                }
+                if (state.verified) {
                     Text("Verified by signature. Holdings imported.", style = MaterialTheme.typography.bodySmall, color = RugbellColors.ok)
                     if (state.sgt != null) {
                         Text("Seeker Genesis Token holder · verified onchain", color = RugbellColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
                             modifier = Modifier.testTag("sgt").background(RugbellColors.accent.copy(alpha = 0.15f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
                     }
-                    OutlinedButton(onClick = onVerify, enabled = !state.busy) { Text("Re-import holdings") }
                 }
-                TextButton(onClick = onDisconnect, enabled = !state.busy) { Text("Disconnect") }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!state.verified) {
+                        Button(onClick = onVerify, enabled = !state.busy, modifier = Modifier.testTag("verify")) { Text("Sign in & import tokens") }
+                    } else {
+                        OutlinedButton(onClick = onVerify, enabled = !state.busy) { Text("Re-import holdings") }
+                    }
+                    TextButton(onClick = onDisconnect, enabled = !state.busy) { Text("Disconnect") }
+                }
             }
         }
     }
@@ -303,8 +316,8 @@ private fun TokenCard(t: TokenSnap, alarmed: Boolean, onClick: () -> Unit, onRem
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Metric("Liquidity", Rules.usd(t.liquidityUsd))
-                Metric("Sold / bought 1h", if (t.sellUsd1h != null && t.buyUsd1h != null) "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}" else "n/a")
-                Metric("Largest sell", t.maxSellUsd1h?.takeIf { it > 0 }?.let { Rules.usd(it) } ?: "n/a")
+                Metric("Sold / bought " + Rules.tradesSpan(t), if (t.sellUsd1h != null && t.buyUsd1h != null) "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}" else "n/a")
+                Metric("Largest sell", t.maxSellUsd1h?.takeIf { it > 0 }?.let { Rules.usd(it) } ?: "none")
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Metric("Sells / buys 1h", if (t.sells1h != null && t.buys1h != null) "${t.sells1h} / ${t.buys1h}" else "n/a")
@@ -342,8 +355,8 @@ private fun Detail(t: TokenSnap, alarms: List<Alarm>, onClose: () -> Unit) {
                 Line("Pool age", t.poolCreatedAtMs?.let { Rules.ago(System.currentTimeMillis() - it) } ?: "n/a")
                 Line("Trades 1h", "${t.sells1h ?: "?"} sells / ${t.buys1h ?: "?"} buys")
                 Line("Wallets 1h", "${t.sellers1h ?: "?"} sellers / ${t.buyers1h ?: "?"} buyers")
-                Line("Sold / bought 1h", "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}")
-                Line("Largest sell 1h", Rules.usd(t.maxSellUsd1h))
+                Line("Sold / bought " + Rules.tradesSpan(t), "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}")
+                Line("Largest sell " + Rules.tradesSpan(t), Rules.usd(t.maxSellUsd1h))
                 Line("Holders", t.holders?.toString() ?: "n/a")
                 Line("Top 10 hold", t.top10Pct?.let { Rules.pct(it) } ?: "n/a")
                 Line("Mint authority", when (t.mintAuthority) { true -> "yes"; false -> "no"; null -> "n/a" })

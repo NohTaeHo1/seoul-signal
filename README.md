@@ -97,6 +97,7 @@ For the wallet flow on an emulator, install the Fake Wallet from the [Mobile Wal
 
 - Android runs periodic background work at most every 15 minutes, and may delay it in battery saver or Doze. A liquidity pull that completes inside one interval is reported on the next check.
 - "Main pool" is the deepest pool where the token is the base token among its top pools; liquidity elsewhere is not tracked.
+- The price adjustment for liquidity assumes a constant-product pool and ignores SOL's own move between two checks. For concentrated-liquidity pools (CLMM, DLMM) it is an approximation.
 - Holder data and authorities come from Coingecko's token info and can lag; top 10 wallets can include exchange and pool wallets.
 - The trades endpoint returns a pool's most recent trades (up to 300 within 24 hours, per Coingecko's docs), so for a very busy pool the "last hour" dollar totals may cover only the most recent part of the hour.
 - The app does not trade. It tells you when to look.

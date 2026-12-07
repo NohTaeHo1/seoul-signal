@@ -108,6 +108,22 @@ class RulesTest {
     }
 
     @Test
+    fun tinyPricesHaveNoExponent() {
+        assertEquals("$0.00001543", Rules.price(1.543e-5))
+        assertEquals("$0.002876", Rules.price(0.002876))
+        assertEquals("$1.2500", Rules.price(1.25))
+    }
+
+    @Test
+    fun shortTradeWindowIsSaid() {
+        val busy = snap(sells = 60, buys = 20, buyers = 15, sellers = 40, sellUsd = 9_000.0, buyUsd = 1_000.0).copy(tradesWindowMin = 24)
+        val a = Rules.alarms(null, busy, Sensitivity.NORMAL).single { it.kind == AlarmKind.SELL_PRESSURE }
+        assertTrue(a.detail.contains("last 24 min of trades"))
+        assertEquals("last 24 min", Rules.tradesSpan(busy))
+        assertEquals("1h", Rules.tradesSpan(snap()))
+    }
+
+    @Test
     fun warningsForAuthoritiesAndThinPools() {
         val w = Rules.warnings(snap(liq = 5_000.0).copy(mintAuthority = true, freezeAuthority = false))
         assertEquals(listOf("Mint authority", "Thin liquidity"), w.map { it.label })
