@@ -29,7 +29,10 @@ jobs:
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
     steps:
+      # queued runs start from the latest data, not from the commit that was current when they were queued
       - uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Pick mode
         id: mode
@@ -63,7 +66,8 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             git commit -m "data: snapshot $(date -u +%Y-%m-%dT%H:%MZ)"
-            git pull --rebase origin main
+            # data/ is generated: if another run committed meanwhile, this run's newer files win
+            git pull --rebase -X theirs origin main
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
