@@ -5,24 +5,30 @@ on:
     branches: [probe-swapcheck]
 
 permissions:
+  actions: read
   contents: read
 
 jobs:
-  probe:
+  keeper-dry-run:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      STOP_AFTER: '2026-12-23T00:00:00Z'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Probe CoinGecko onchain trades for sandwich-shaped slots
-        env:
-          COINGECKO_API_KEY: ${{ secrets.COINGECKO_API_KEY }}
-        run: python3 -I probe.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: probe-out
-          path: out/
-          retention-days: 3
+      - name: Same commands as keeper.yml, without sleeping or dispatching
+        run: |
+          stop=$(date -u -d "$STOP_AFTER" +%s)
+          echo "stop epoch $stop, now $(date -u +%s)"
+          min=$((10#$(date -u +%M))); sec=$((10#$(date -u +%S)))
+          wait=$(( ((35 - min + 60) % 60) * 60 - sec ))
+          if [ "$wait" -le 0 ]; then wait=$(( wait + 3600 )); fi
+          echo "would wait ${wait}s for hh:35 UTC"
+          last=$(gh run list -R "$REPO" -w snapshot.yml -L 1 --json createdAt -q '.[0].createdAt')
+          echo "last snapshot createdAt: $last"
+          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+          h=$((10#$(date -u +%H)))
+          if [ $((h % 6)) -eq 0 ]; then mode=full; else mode=light; fi
+          if [ "$age" -lt 2400 ]; then echo "would skip (age ${age}s)"; else echo "would dispatch snapshot.yml mode=$mode (age ${age}s)"; fi
+          gh workflow view keeper.yml -R "$REPO" | head -n 5
