@@ -16,4 +16,9 @@ SGT_OWNER=$(timeout 90 python3 -I ci/find_sgt_holder.py 2>/dev/null || true)
 echo "sgt holder found: ${SGT_OWNER:-none}"
 if [ -n "$SGT_OWNER" ]; then curl -s "$P/v1/seeker?owner=$SGT_OWNER" > out/sample-seeker.json; fi
 curl -s "$P/v1/seeker?owner=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" > out/sample-seeker-none.json
+# the fallback RPC (used when the first public endpoint refuses the proxy host): same wallet calls through a second proxy pinned to it
+SOLANA_RPC_URL=https://solana-rpc.publicnode.com PORT=8788 nohup node proxy/server.mjs > out/proxy-fallback.log 2>&1 &
+sleep 2
+curl -s "http://localhost:8788/v1/holdings?owner=9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM" > out/sample-fallback-holdings.json
+if [ -n "$SGT_OWNER" ]; then curl -s "http://localhost:8788/v1/seeker?owner=$SGT_OWNER" > out/sample-fallback-seeker.json; fi
 for f in out/sample-*.json; do echo "== $f: $(head -c 300 "$f")"; echo; done
