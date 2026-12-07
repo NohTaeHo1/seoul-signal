@@ -60,7 +60,7 @@ Data is attributed as "Data provided by CoinGecko" on every screen and notificat
 - **Onchain data:** the connected wallet's SPL token balances (Token and Token-2022 programs, `getTokenAccountsByOwner` on mainnet) define the watchlist.
 - **Seeker Genesis Token badge:** after sign-in, the proxy checks the wallet's Token-2022 mints onchain (`getMultipleAccounts`, TokenGroupMember extension pointing at the SGT group `GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te`) and the app shows a "Seeker Genesis Token holder" badge.
 - **SKR:** the starter list always includes SKR (`SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3`), so Seeker owners can watch the ecosystem token from the first minute.
-- **Phone-only features:** background checks with WorkManager, high-priority notifications with their own vibration pattern, a home screen widget (Glance) with your riskiest tokens, and the Android share sheet as an input.
+- **Phone-only features:** background checks with WorkManager, high-priority notifications with their own vibration pattern, a home screen widget (Glance) with your riskiest tokens and why each one is flagged, and the Android share sheet as an input.
 - Scaffolded with the Solana Mobile CLI from the official Kotlin template:
   `npx solana-mobile@latest create rugbell --template gh:solana-mobile/templates/mobile/kotlin-compose-minimal` (first commit of this repo is the unmodified CLI output).
 

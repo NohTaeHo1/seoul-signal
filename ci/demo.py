@@ -78,6 +78,7 @@ def nodes(xml):
 def snap(name):
     STEP[0] += 1
     base = os.path.join(OUT, "%02d_%s" % (STEP[0], name))
+    screen()
     xml = dump()
     with open(base + ".xml", "w", encoding="utf-8") as f:
         f.write(xml)
@@ -85,6 +86,24 @@ def snap(name):
         f.write(adb("exec-out", "screencap", "-p").stdout)
     ns = nodes(xml)
     log("[%s] %s" % (name, [n["text"] or "#" + n["rid"] for n in ns if n["text"] or n["rid"]][:30]))
+    return ns
+
+
+def screen():
+    """The current UI nodes. A system "isn't responding" dialog (seen on slow CI emulators, e.g. for the launcher)
+    covers everything, so answer it with Wait and look again."""
+    ns = nodes(dump())
+    for _ in range(4):
+        if not any(re.search(r"isn.t responding", n["text"], re.I) for n in ns):
+            break
+        w = next((n for n in ns if re.fullmatch(r"wait", n["text"], re.I)), None)
+        log("system dialog: " + next(n["text"] for n in ns if re.search(r"isn.t responding", n["text"], re.I)))
+        if w:
+            tap_node(w, "dismiss system dialog")
+        else:
+            shell("input keyevent KEYCODE_BACK")
+        time.sleep(3)
+        ns = nodes(dump())
     return ns
 
 
@@ -107,7 +126,7 @@ def tap_node(n, why):
 
 def tap(rid=None, text=None, why="", tries=10, wait=2.5, edge=False, up=False):
     for _ in range(tries):
-        n = find(nodes(dump()), rid, text)
+        n = find(screen(), rid, text)
         # skip a match in our scrolling list that sits on the bottom edge (under the gesture bar): scroll it up first.
         # edge=True for fixed sheets (the launcher's prompt), whose buttons live near the bottom and don't scroll.
         if n and (edge or 200 < n["cy"] < 2150):
@@ -124,7 +143,7 @@ def tap(rid=None, text=None, why="", tries=10, wait=2.5, edge=False, up=False):
 def wallet_approve(tag):
     """Approve whatever the Fake Wallet is asking (authorize / sign)."""
     for _ in range(10):
-        ns = nodes(dump())
+        ns = screen()
         b = next((n for n in ns if n["pkg"] == FAKE and n["rid"] in ("btn_authorize", "btn_sign_in")), None)
         if b:
             snap("wallet_" + tag)
@@ -155,7 +174,7 @@ def pin_widget():
     snap("widget_prompt")
     ok = False
     for _ in range(4):  # the launcher's sheet can take a moment to appear; never swipe it away
-        n = find(nodes(dump()), text=r"^(add|add to home screen|add automatically)$")
+        n = find(screen(), text=r"^(add|add to home screen|add automatically)$")
         if n:
             tap_node(n, "launcher add")
             time.sleep(4)
@@ -222,7 +241,8 @@ def main():
     shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % FAKE)
     time.sleep(4)
     shell("input keyevent KEYCODE_HOME")
-    time.sleep(2)
+    time.sleep(8)  # let the launcher settle after boot (a busy emulator shows "isn't responding" otherwise)
+    screen()
 
     with Clip("Rugbell: rug alarms for the Solana tokens you hold. Native Android, built for Seeker.", hold=2.5):
         shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
@@ -284,7 +304,7 @@ def main():
         if exp:
             tap_node(exp, "expand alarm group")
             time.sleep(2)
-            ns = nodes(dump())
+            ns = screen()
         note = find(ns, text=r"^[^ ]+: (selling outweighs|one wallet sold|down \d|liquidity pulled|large holders|supply is)")
         if note:
             tap_node(note, "notification")
