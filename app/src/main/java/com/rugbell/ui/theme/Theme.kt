@@ -1,58 +1,40 @@
 package com.rugbell.ui.theme
 
-import android.app.Activity
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Purple80,
-    secondary = PurpleGrey80,
-    tertiary = Pink80
+object RugbellColors {
+    val bg = Color(0xFF0E1116)
+    val surface = Color(0xFF171B22)
+    val surfaceVariant = Color(0xFF232935)
+    val text = Color(0xFFE8EDF5)
+    val muted = Color(0xFF9AA4B2)
+    val accent = Color(0xFFFFB547)
+    val alarm = Color(0xFFFF5D5D)
+    val watch = Color(0xFFFFB547)
+    val ok = Color(0xFF4CD6A1)
+    val up = Color(0xFF4CD6A1)
+    val down = Color(0xFFFF5D5D)
+}
+
+private val Scheme = darkColorScheme(
+    primary = RugbellColors.accent,
+    onPrimary = Color(0xFF1A1200),
+    secondary = RugbellColors.ok,
+    background = RugbellColors.bg,
+    onBackground = RugbellColors.text,
+    surface = RugbellColors.surface,
+    onSurface = RugbellColors.text,
+    surfaceVariant = RugbellColors.surfaceVariant,
+    onSurfaceVariant = RugbellColors.muted,
+    error = RugbellColors.alarm,
 )
 
-private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = Color(0xFF1C1B1F),
-    onSurface = Color(0xFF1C1B1F),
-    */
-)
-
+/** Always dark: an alarm app is often opened at night. */
 @Composable
-fun RugbellTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
-    content: @Composable () -> Unit
-) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+fun RugbellTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = Scheme, typography = Typography(), content = content)
 }

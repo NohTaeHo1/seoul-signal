@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Rugbell" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Rugbell" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/rugbell_bg</item>
+        <item name="android:statusBarColor">@color/rugbell_bg</item>
+        <item name="android:navigationBarColor">@color/rugbell_bg</item>
+    </style>
 </resources>
