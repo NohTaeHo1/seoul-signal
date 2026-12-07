@@ -1,4 +1,10 @@
 [
-  "Seoul Signal. A radar for Korean demand on Solana tokens, built for the Long Tail hackathon with CoinGecko data.",
-  "Seoul Signal. Open source, live, and powered by CoinGecko data."
+    "Seoul Signal. A radar for Korean demand on Solana tokens, built for the Long Tail hackathon with CoinGecko data.",
+    "Korean exchanges trade crypto above global prices, but most of that gap is the dollar itself. Today USDT costs 3.7 percent more on Upbit than the dollar rate. So Seoul Signal measures every Solana token against that USDT baseline.",
+    "Section one lists every Solana token with a Korean won market that Korea actually moves on the Solana network: its Korean share of global volume, its extra premium above the baseline, and the Upbit price against the onchain Solana DEX price. Right now MetaDAO is the most Korea-driven: Upbit and Bithumb handle 94 percent of its reported global volume.",
+    "Section two is the Seoul effect. Seoul Signal reads every listing notice Upbit has posted since April, from Upbit\u0027s own announcement feed. Each notice names the network and the contract, so only tokens listed on the Solana network count. That is 13 of 63 Korean won listings, second only to Ethereum.",
+    "CoinGecko market charts give the move around each notice, measured against SOL. The median token gained 9.6 percent in the week before the notice and 23.7 percent on day one. After thirty days it was 5.1 percent ahead of SOL, and 7 of 12 tokens beat SOL. By then the median token sat 18 percent below its first-week peak.",
+    "Section three flips the question. Which Solana tokens have no Korean market, but look like the ones that do? Candidates are scored on five traits that Korea-listed Solana tokens share: global exchange listings, DEX liquidity, holders, market cap and volume. Today 2 Solana tokens with no Korean market share all five traits and carry no onchain risk flag. Tokens with onchain risk flags, such as an active mint authority, are hidden by default. This shows resemblance, not a prediction.",
+    "A GitHub Actions job refreshes the data from the CoinGecko API, including its onchain Solana endpoints, and the page updates on its own. One click turns today\u0027s numbers into a share card for X.",
+    "Seoul Signal. Open source, live, and powered by CoinGecko data."
 ]
