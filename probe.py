@@ -55,7 +55,7 @@ print("pools:", len(pools))
 examples = []
 total_trades = 0
 for addr in pools:
-    tr = get(f"/onchain/networks/solana/pools/{addr}/trades") or {"data": []}
+    tr = get(f"/onchain/networks/solana/pools/{addr}/trades", include_anomalous="true") or {"data": []}
     trades = [t["attributes"] | {"id": t["id"]} for t in tr["data"]]
     total_trades += len(trades)
     if trades and addr == pools[0]:
@@ -82,6 +82,41 @@ for addr in pools:
                 "legs": [{"id": a["id"], "kind": a["kind"], "usd": a["volume_in_usd"], "tx": a["tx_hash"]} for a in legs],
                 "victims": [{"id": a["id"], "wallet": a["tx_from_address"], "kind": a["kind"], "usd": a["volume_in_usd"], "tx": a["tx_hash"]} for a in victims],
             })
+    # second shape: bots often sign the two legs with different wallets. Within one slot, ordered by the index in the
+    # trade id: a buy, then someone else's buy, then a sell of about the same token amount as the first buy.
+    def idx(a):
+        try:
+            return int(a["id"].split("_")[3])
+        except (IndexError, ValueError):
+            return -1
+    matched = 0
+    anomalous = sum(1 for a in trades if a.get("is_anomalous"))
+    for slot, ts in by_slot.items():
+        if len(ts) < 3:
+            continue
+        ts = sorted(ts, key=idx)
+        for i, front in enumerate(ts):
+            if front["kind"] != "buy":
+                continue
+            got = f(front["to_token_amount"])
+            for k in range(i + 2, len(ts)):
+                back = ts[k]
+                if back["kind"] != "sell" or got <= 0:
+                    continue
+                if abs(f(back["from_token_amount"]) - got) / got > 0.02:
+                    continue
+                mids = [m for m in ts[i + 1:k] if m["kind"] == "buy" and m["tx_from_address"] not in (front["tx_from_address"], back["tx_from_address"])]
+                if not mids:
+                    continue
+                matched += 1
+                examples.append({
+                    "shape": "amount-matched", "pool": addr, "pool_name": names.get(addr), "slot": slot,
+                    "attacker": front["tx_from_address"] + "/" + back["tx_from_address"],
+                    "attacker_profit_usd": round(f(back["volume_in_usd"]) - f(front["volume_in_usd"]), 4),
+                    "legs": [{"id": a["id"], "kind": a["kind"], "usd": a["volume_in_usd"], "tx": a["tx_hash"]} for a in (front, back)],
+                    "victims": [{"id": a["id"], "wallet": a["tx_from_address"], "kind": a["kind"], "usd": a["volume_in_usd"], "tx": a["tx_hash"]} for a in mids],
+                })
+    print(f"   amount-matched sandwiches {matched}, anomalous-flagged trades {anomalous}")
     span = ""
     if trades:
         span = trades[-1]["block_timestamp"] + " .. " + trades[0]["block_timestamp"]
