@@ -3,8 +3,6 @@ name: android-probe
 # Temporary feasibility probe (12/7): can the official Solana Mobile Kotlin template be scaffolded,
 # built, installed next to the Fake Wallet on an emulator, and complete connect + sign, all in CI?
 on:
-  push:
-    branches: [android-ci-probe]
   workflow_dispatch:
 
 permissions:

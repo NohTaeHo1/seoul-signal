@@ -5,6 +5,7 @@ set -u
 mkdir -p out work
 cd work
 TPL="gh:solana-mobile/templates/mobile/kotlin-compose-minimal"
+NAME="${APP_NAME:-probeapp}"
 export CI=true
 found=""
 try() {
@@ -19,14 +20,14 @@ try() {
 npx --yes solana-mobile@latest --help >> ../out/scaffold.log 2>&1 || true
 npx --yes solana-mobile@latest create --help >> ../out/scaffold.log 2>&1 || true
 # same form as Solana Mobile's own templates CI (.github/actions/solana-mobile-create): name + template skip the prompts
-try npx -y solana-mobile@latest create probeapp --package-manager npm --template "$TPL" --skip-git \
-  || try npx -y solana-mobile@latest create probeapp --template "$TPL" --skip-git --skip-install \
+try npx -y solana-mobile@latest create "$NAME" --package-manager npm --template "$TPL" --skip-git \
+  || try npx -y solana-mobile@latest create "$NAME" --template "$TPL" --skip-git --skip-install \
   || true
 if [ -z "$found" ]; then
   echo "=== CLI did not produce a project, falling back to a plain copy of the template" | tee -a ../out/scaffold.log
   git clone --depth 1 https://github.com/solana-mobile/templates.git tpl >> ../out/scaffold.log 2>&1
-  cp -r tpl/mobile/kotlin-compose-minimal probeapp
-  found="./probeapp"
+  cp -r tpl/mobile/kotlin-compose-minimal "$NAME"
+  found="./$NAME"
   echo "scaffold_method=copy" > ../out/scaffold_method.txt
 else
   echo "scaffold_method=cli" > ../out/scaffold_method.txt

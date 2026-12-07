@@ -1,0 +1,32 @@
+name: scaffold-only
+
+# Runs the Solana Mobile CLI once with the real app name and keeps its exact output as an artifact.
+on:
+  push:
+    branches: [android-ci-probe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scaffold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Scaffold rugbell from the official Kotlin template
+        env:
+          APP_NAME: rugbell
+        run: bash ci/scaffold.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scaffold-rugbell
+          path: |
+            out/scaffold.tgz
+            out/scaffold.log
+            out/scaffold_method.txt
+          retention-days: 7
