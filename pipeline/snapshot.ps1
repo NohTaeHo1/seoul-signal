@@ -75,6 +75,8 @@ if ($key) {
     Write-Host 'API key was rejected; falling back to keyless endpoints.'
   }
 }
+# holders and authorities for every candidate on a paid plan (the 60 cap only protects keyless and Demo budgets)
+if ($script:PlanUsed -eq 'pro' -and -not $PSBoundParameters.ContainsKey('MaxInfo')) { $MaxInfo = $MaxCandidates }
 Write-Host ('plan: ' + $script:PlanUsed)
 
 function Get-Cg([string]$Path) { return Invoke-Get ($script:ApiRoot + $Path) $script:Headers }
