@@ -64,7 +64,10 @@ object Rules {
         // sell pressure: by count (many wallets selling) or by value (a few wallets selling a lot)
         val sells = cur.sells1h ?: 0
         val buys = cur.buys1h ?: 0
-        val byCount = sells + buys >= sens.minTrades1h && run {
+        // many small sellers into a few big buyers is not "selling outweighs buying": when the dollar totals cover the
+        // full hour and show net buying, the count rule stays quiet
+        val netBuyingByValue = cur.sellUsd1h != null && cur.buyUsd1h != null && cur.tradesWindowMin == null && cur.sellUsd1h < cur.buyUsd1h
+        val byCount = !netBuyingByValue && sells + buys >= sens.minTrades1h && run {
             val ratio = if (buys == 0) sells.toDouble() else sells.toDouble() / buys
             val sellers = cur.sellers1h ?: 0
             val buyers = cur.buyers1h ?: 0

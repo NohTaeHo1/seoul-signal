@@ -104,16 +104,18 @@ def tap_node(n, why):
     shell("input tap %d %d" % (n["cx"], n["cy"]))
 
 
-def tap(rid=None, text=None, why="", tries=10, wait=2.5):
+def tap(rid=None, text=None, why="", tries=10, wait=2.5, edge=False):
     for _ in range(tries):
         n = find(nodes(dump()), rid, text)
-        if n:
+        # skip a match in our scrolling list that sits on the bottom edge (under the gesture bar): scroll it up first.
+        # edge=True for fixed sheets (the launcher's prompt), whose buttons live near the bottom and don't scroll.
+        if n and (edge or n["cy"] < 2150):
             tap_node(n, why or rid or text)
             time.sleep(wait)
             return True
         # the element may be below the fold
         shell("input swipe 540 1700 540 900 300")
-        time.sleep(1)
+        time.sleep(1.5)
     log("could not find %s" % (rid or text))
     return False
 
@@ -147,7 +149,15 @@ def pin_widget():
     if not tap(rid="pin_widget", why="add widget", wait=3):
         return False
     snap("widget_prompt")
-    ok = tap(text=r"^(add|add to home screen|add automatically)$", why="launcher add", tries=3, wait=4)
+    ok = False
+    for _ in range(4):  # the launcher's sheet can take a moment to appear; never swipe it away
+        n = find(nodes(dump()), text=r"^(add|add to home screen|add automatically)$")
+        if n:
+            tap_node(n, "launcher add")
+            time.sleep(4)
+            ok = True
+            break
+        time.sleep(1.5)
     shell("input keyevent KEYCODE_HOME")
     time.sleep(4)
     snap("home_widget")
