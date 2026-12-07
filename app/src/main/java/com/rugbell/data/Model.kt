@@ -19,6 +19,10 @@ data class TokenSnap(
     val sells1h: Int?,
     val buyers1h: Int?,
     val sellers1h: Int?,
+    /** From the main pool's recent trades: USD sold and bought in the last hour, and the largest single sell. */
+    val sellUsd1h: Double? = null,
+    val buyUsd1h: Double? = null,
+    val maxSellUsd1h: Double? = null,
     val holders: Long? = null,
     val top10Pct: Double? = null,
     val mintAuthority: Boolean? = null,
@@ -40,16 +44,25 @@ data class Alarm(
     val atMs: Long = System.currentTimeMillis(),
 )
 
-enum class AlarmKind { LIQUIDITY_DROP, SELL_PRESSURE, PRICE_DROP, HOLDER_CONCENTRATION }
+enum class AlarmKind { LIQUIDITY_PULLED, SELL_PRESSURE, LARGE_SELL, PRICE_DROP, HOLDER_SHIFT }
 
 enum class Sensitivity(
     val label: String,
-    val liquidityDropPct: Double,
+    /** liquidity fall beyond what the price move alone explains, between two checks */
+    val liquidityPulledPct: Double,
+    /** sells vs buys in the last hour, by count (with sellers vs buyers) */
     val sellRatio: Double,
     val minTrades1h: Int,
+    /** USD sold vs USD bought in the last hour */
+    val sellUsdRatio: Double,
+    val minSellUsd1h: Double,
+    /** a single sell as a share of main pool liquidity */
+    val largeSellPctOfLiquidity: Double,
+    val minLargeSellUsd: Double,
     val priceDrop1hPct: Double,
-    val top10JumpPts: Double,
+    /** top 10 wallets' share moving up or down by this many points */
+    val holderShiftPts: Double,
 ) {
-    NORMAL("Normal", 25.0, 2.0, 30, -20.0, 10.0),
-    SENSITIVE("Sensitive", 5.0, 1.3, 10, -5.0, 2.0),
+    NORMAL("Normal", 25.0, 2.0, 30, 3.0, 5_000.0, 5.0, 1_000.0, -20.0, 10.0),
+    SENSITIVE("Sensitive", 5.0, 1.3, 10, 1.5, 500.0, 2.0, 200.0, -5.0, 2.0),
 }

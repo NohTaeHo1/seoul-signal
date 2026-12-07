@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">Rugbell</string>
+    <string name="widget_description">Watched tokens that need attention first: alarms, warnings, 1h change and liquidity.</string>
 </resources>

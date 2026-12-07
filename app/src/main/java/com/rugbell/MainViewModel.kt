@@ -40,6 +40,8 @@ data class UiState(
     val lastCheckMs: Long = 0,
     val sensitivity: Sensitivity = Sensitivity.NORMAL,
     val focusMint: String? = null,
+    /** Seeker Genesis Token mint held by the verified wallet, if any. */
+    val sgt: String? = null,
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,7 +61,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         dialogs,
     )
 
-    private val _ui = MutableStateFlow(UiState(sensitivity = store.sensitivity, lastCheckMs = store.lastCheckMs, alarms = store.alarms.reversed()))
+    private val _ui = MutableStateFlow(UiState(sensitivity = store.sensitivity, lastCheckMs = store.lastCheckMs, alarms = store.alarms.reversed(), sgt = store.seekerGenesis))
     val ui: StateFlow<UiState> = _ui.asStateFlow()
 
     init {
@@ -92,15 +94,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val sig = seekerConnect.signMessages(host, listOf(address), listOf(msg.encodeToByteArray())).single()
             store.verifiedWallet = address
             _ui.update { it.copy(verified = true) }
-            val mints = api.holdings(address)
+            val signed = "Signed (${Base58.encodeToString(sig).take(8)}…)."
+            // Seeker Genesis Token: checked onchain by the proxy (Token-2022 group membership), shown as a badge
+            val sgt = runCatching { api.seekerGenesis(address).firstOrNull() }.getOrNull()
+            store.seekerGenesis = sgt
+            _ui.update { it.copy(sgt = sgt) }
+            val mints = try {
+                api.holdings(address)
+            } catch (e: Exception) {
+                return@perform "$signed Could not read balances: ${e.message}"
+            }
             val added = store.add(mints)
             checkNow()
-            "Signed (${Base58.encodeToString(sig).take(8)}…). Found ${mints.size} tokens in this wallet, $added new on your watchlist."
+            "$signed Found ${mints.size} tokens in this wallet, $added new on your watchlist." +
+                (if (mints.isEmpty()) " Nothing to watch yet: try today's trending tokens below." else "")
+        }
+    }
+
+    /** For an empty wallet (or a judge's test wallet): watch today's trending Solana tokens on Coingecko, plus SKR. */
+    fun starter() = viewModelScope.launch {
+        perform {
+            val trending = api.trending().take(5)
+            val added = store.add(trending + Api.SKR)
+            checkNow()
+            "Watching $added tokens: today's top trending Solana pools on Coingecko, plus SKR."
         }
     }
 
     fun disconnect() = viewModelScope.launch {
-        perform { seekerConnect.disconnect(); store.verifiedWallet = null; null }
+        perform {
+            seekerConnect.disconnect(); store.verifiedWallet = null; store.seekerGenesis = null
+            _ui.update { it.copy(sgt = null) }
+            null
+        }
     }
 
     /** Text from the share sheet or the paste box: mints are added directly, DEX pool links are resolved to their token. */
@@ -133,9 +159,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refresh() = viewModelScope.launch { perform { checkNow(); null } }
 
+    fun pinWidget() {
+        val ok = com.rugbell.widget.RugbellWidget.requestPin(getApplication())
+        _ui.update { it.copy(message = if (ok) "Confirm on the home screen prompt to add the widget." else "Long-press your home screen > Widgets > Rugbell.") }
+    }
+
     private suspend fun checkNow() {
         val r = checker.run()
         r.newAlarms.forEach { Alarms.post(getApplication(), it) }
+        com.rugbell.widget.RugbellWidget.refresh(getApplication())
         val snaps = store.watchlist.mapNotNull { r.snaps[it] ?: store.snapshot(it) }
         _ui.update {
             it.copy(

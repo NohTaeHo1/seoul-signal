@@ -8,6 +8,7 @@ Every step leaves a screenshot and the UI tree in out/.
 """
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -133,10 +134,26 @@ def wallet_approve(tag):
 
 
 def share(text):
+    """What Android's share sheet sends when you pick Rugbell. The text is quoted for the device shell ($JOB stays literal)."""
     log("share: " + text)
-    subprocess.run(["adb", "shell", "am", "start", "-a", "android.intent.action.SEND", "-t", "text/plain",
-                    "--es", "android.intent.extra.TEXT", text, "-n", APP + "/.MainActivity"], capture_output=True)
-    time.sleep(6)
+    shell("am start -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT %s -n %s/.MainActivity"
+          % (shlex.quote(text), APP))
+    time.sleep(8)
+
+
+def pin_widget():
+    """Ask the launcher to pin the home screen widget, accept its prompt, and show the home screen."""
+    scroll_top()
+    if not tap(rid="pin_widget", why="add widget", wait=3):
+        return False
+    snap("widget_prompt")
+    ok = tap(text=r"^(add|add to home screen|add automatically)$", why="launcher add", tries=3, wait=4)
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(4)
+    snap("home_widget")
+    shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
+    time.sleep(3)
+    return ok
 
 
 def scroll_top():
@@ -164,6 +181,10 @@ def main():
     ns = snap("signed")
     signed = any(re.search(r"Signed \(", n["text"]) for n in ns)
 
+    # the Fake Wallet holds nothing, like a judge's test wallet: start from today's trending tokens + SKR
+    ok_starter = tap(rid="starter", why="starter", wait=12)
+    snap("starter")
+
     share("aping $JOB here, CA: " + JOB)
     snap("shared_job")
     tap(rid="paste", why="paste box")
@@ -183,6 +204,7 @@ def main():
     shell("input swipe 540 1700 540 700 400")
     time.sleep(1)
     snap("cards2")
+    ok_widget = pin_widget()
 
     # a second reading a bit later: alarms only fire if the live data moved past a threshold
     time.sleep(65)
@@ -208,7 +230,7 @@ def main():
     adb("pull", "/sdcard/demo.mp4", os.path.join(OUT, "demo.mp4"))
     with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
         f.write(adb("logcat", "-d", "-t", "5000").stdout)
-    log("connect=%s sign=%s signedMessageShown=%s" % (ok_connect, ok_sign, signed))
+    log("connect=%s sign=%s signedMessageShown=%s starter=%s widget=%s" % (ok_connect, ok_sign, signed, ok_starter, ok_widget))
     return 0 if (ok_connect and ok_sign and signed) else 1
 
 

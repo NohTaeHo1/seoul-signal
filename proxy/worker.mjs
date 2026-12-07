@@ -62,7 +62,23 @@ async function rpc(env, method, params) {
   return body.result;
 }
 
-const TOKEN_PROGRAMS = ['TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA', 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PQnYoN8Ju9bD82Z'];
+const TOKEN_PROGRAM = 'TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA';
+const TOKEN_2022_PROGRAM = 'TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb';
+const TOKEN_PROGRAMS = [TOKEN_PROGRAM, TOKEN_2022_PROGRAM];
+// Seeker Genesis Token: a Token-2022 mint whose TokenGroupMember extension points at this group (docs.solanamobile.com)
+const SGT_GROUP = 'GT22s89nU4iWFkNXj1Bw6uYhJJWDRPpShHt4Bk8f99Te';
+
+async function balances(env, owner, programId) {
+  const r = await rpc(env, 'getTokenAccountsByOwner', [owner, { programId }, { encoding: 'jsonParsed', commitment: 'confirmed' }]);
+  const out = [];
+  for (const acc of r.value || []) {
+    const info = acc.account?.data?.parsed?.info;
+    const amt = info?.tokenAmount;
+    if (!info || !amt || Number(amt.uiAmount || 0) <= 0) continue;
+    out.push({ mint: info.mint, amount: Number(amt.uiAmount), decimals: amt.decimals });
+  }
+  return out;
+}
 
 export async function handle(request, env) {
   const u = new URL(request.url);
@@ -101,16 +117,26 @@ export async function handle(request, env) {
         const a = addrList(u.searchParams.get('owner'));
         if (!a || a.length !== 1) return json(400, { error: 'owner: one base58 wallet address' });
         const out = [];
-        for (const programId of TOKEN_PROGRAMS) {
-          const r = await rpc(env, 'getTokenAccountsByOwner', [a[0], { programId }, { encoding: 'jsonParsed', commitment: 'confirmed' }]);
-          for (const acc of r.value || []) {
-            const info = acc.account?.data?.parsed?.info;
-            const amt = info?.tokenAmount;
-            if (!info || !amt || Number(amt.uiAmount || 0) <= 0) continue;
-            out.push({ mint: info.mint, amount: Number(amt.uiAmount), decimals: amt.decimals });
-          }
-        }
+        for (const programId of TOKEN_PROGRAMS) out.push(...(await balances(env, a[0], programId)));
         return json(200, { owner: a[0], tokens: out }, 30);
+      }
+      // today's trending Solana pools on Coingecko (a starting list for a wallet with nothing to watch yet)
+      case '/v1/trending':
+        return json(200, await cg(env, '/onchain/networks/solana/trending_pools', 300), 300);
+      // Seeker Genesis Tokens held by a wallet, checked onchain: Token-2022 mints that are members of the SGT group
+      case '/v1/seeker': {
+        const a = addrList(u.searchParams.get('owner'));
+        if (!a || a.length !== 1) return json(400, { error: 'owner: one base58 wallet address' });
+        const mints = (await balances(env, a[0], TOKEN_2022_PROGRAM)).map((b) => b.mint).slice(0, 100);
+        const sgt = [];
+        if (mints.length > 0) {
+          const r = await rpc(env, 'getMultipleAccounts', [mints, { encoding: 'jsonParsed', commitment: 'confirmed' }]);
+          (r.value || []).forEach((acc, i) => {
+            const ext = acc?.data?.parsed?.info?.extensions || [];
+            if (acc?.owner === TOKEN_2022_PROGRAM && ext.some((e) => e.extension === 'tokenGroupMember' && e.state?.group === SGT_GROUP)) sgt.push(mints[i]);
+          });
+        }
+        return json(200, { owner: a[0], sgt }, 300);
       }
       default:
         return json(404, { error: 'not found' });

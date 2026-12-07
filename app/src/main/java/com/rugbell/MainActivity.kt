@@ -101,6 +101,8 @@ class MainActivity : ComponentActivity() {
                         onSensitivity = { vm.setSensitivity(it) },
                         onOpen = { vm.focus(it) },
                         onRemove = { vm.remove(it) },
+                        onPinWidget = { vm.pinWidget() },
+                        onStarter = { vm.starter() },
                         modifier = Modifier.padding(pad),
                     )
                     state.focusMint?.let { m ->
@@ -138,6 +140,8 @@ fun Home(
     onSensitivity: (Sensitivity) -> Unit,
     onOpen: (String) -> Unit,
     onRemove: (String) -> Unit,
+    onPinWidget: () -> Unit,
+    onStarter: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var paste by remember { mutableStateOf("") }
@@ -195,9 +199,15 @@ fun Home(
             }
             Text("Checks again every 15 minutes in the background, even when the app is closed.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onPinWidget, modifier = Modifier.testTag("pin_widget")) { Text("Add the widget to your home screen") }
         }
         if (state.tokens.isEmpty() && state.pending.isEmpty()) {
-            item { Text("Nothing watched yet. Connect a wallet to import what you hold, or add a token above.", style = MaterialTheme.typography.bodySmall) }
+            item {
+                Text("Nothing watched yet. Connect a wallet to import what you hold, or add a token above.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = onStarter, enabled = !state.busy, modifier = Modifier.padding(top = 6.dp).testTag("starter")) {
+                    Text("Try it with today's trending Solana tokens + SKR")
+                }
+            }
         }
         val recent = state.alarms.filter { System.currentTimeMillis() - it.atMs < 24 * 60 * 60 * 1000 }
         if (recent.isNotEmpty()) {
@@ -213,8 +223,10 @@ fun Home(
 }
 
 private fun thresholdText(s: Sensitivity) =
-    "Alarm when: main pool liquidity falls ${s.liquidityDropPct.toInt()}% between checks, sells reach ${s.sellRatio}x buys in an hour " +
-        "(min ${s.minTrades1h} trades), price falls ${(-s.priceDrop1hPct).toInt()}% in an hour, or top 10 wallets gain ${s.top10JumpPts.toInt()} points."
+    "Alarm when: ${s.liquidityPulledPct.toInt()}% of the main pool's liquidity leaves beyond what the price move explains; " +
+        "selling outweighs buying in an hour (${s.sellRatio}x by trades, min ${s.minTrades1h}, or ${s.sellUsdRatio}x by dollars, min ${Rules.usd(s.minSellUsd1h)} sold); " +
+        "one sell reaches ${s.largeSellPctOfLiquidity.toInt()}% of pool liquidity (min ${Rules.usd(s.minLargeSellUsd)}); " +
+        "price falls ${(-s.priceDrop1hPct).toInt()}% in an hour; or the top 10 wallets' share moves ${s.holderShiftPts.toInt()} points."
 
 @Composable
 private fun WalletCard(state: UiState, onConnect: () -> Unit, onVerify: () -> Unit, onDisconnect: () -> Unit) {
@@ -232,6 +244,10 @@ private fun WalletCard(state: UiState, onConnect: () -> Unit, onVerify: () -> Un
                     Button(onClick = onVerify, enabled = !state.busy, modifier = Modifier.testTag("verify")) { Text("Sign in & import tokens") }
                 } else {
                     Text("Verified by signature. Holdings imported.", style = MaterialTheme.typography.bodySmall, color = RugbellColors.ok)
+                    if (state.sgt != null) {
+                        Text("Seeker Genesis Token holder · verified onchain", color = RugbellColors.accent, fontSize = 12.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.testTag("sgt").background(RugbellColors.accent.copy(alpha = 0.15f), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+                    }
                     OutlinedButton(onClick = onVerify, enabled = !state.busy) { Text("Re-import holdings") }
                 }
                 TextButton(onClick = onDisconnect, enabled = !state.busy) { Text("Disconnect") }
@@ -287,7 +303,11 @@ private fun TokenCard(t: TokenSnap, alarmed: Boolean, onClick: () -> Unit, onRem
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Metric("Liquidity", Rules.usd(t.liquidityUsd))
-                Metric("Sells/buys 1h", if (t.sells1h != null && t.buys1h != null) "${t.sells1h}/${t.buys1h}" else "n/a")
+                Metric("Sold / bought 1h", if (t.sellUsd1h != null && t.buyUsd1h != null) "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}" else "n/a")
+                Metric("Largest sell", t.maxSellUsd1h?.takeIf { it > 0 }?.let { Rules.usd(it) } ?: "n/a")
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Metric("Sells / buys 1h", if (t.sells1h != null && t.buys1h != null) "${t.sells1h} / ${t.buys1h}" else "n/a")
                 Metric("Top 10 hold", t.top10Pct?.let { Rules.pct(it) } ?: "n/a")
             }
             warnings.forEach { w -> Text("• ${w.label}: ${w.detail}", style = MaterialTheme.typography.bodySmall, color = RugbellColors.watch) }
@@ -322,6 +342,8 @@ private fun Detail(t: TokenSnap, alarms: List<Alarm>, onClose: () -> Unit) {
                 Line("Pool age", t.poolCreatedAtMs?.let { Rules.ago(System.currentTimeMillis() - it) } ?: "n/a")
                 Line("Trades 1h", "${t.sells1h ?: "?"} sells / ${t.buys1h ?: "?"} buys")
                 Line("Wallets 1h", "${t.sellers1h ?: "?"} sellers / ${t.buyers1h ?: "?"} buyers")
+                Line("Sold / bought 1h", "${Rules.usd(t.sellUsd1h)} / ${Rules.usd(t.buyUsd1h)}")
+                Line("Largest sell 1h", Rules.usd(t.maxSellUsd1h))
                 Line("Holders", t.holders?.toString() ?: "n/a")
                 Line("Top 10 hold", t.top10Pct?.let { Rules.pct(it) } ?: "n/a")
                 Line("Mint authority", when (t.mintAuthority) { true -> "yes"; false -> "no"; null -> "n/a" })

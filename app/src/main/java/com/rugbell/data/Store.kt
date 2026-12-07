@@ -31,6 +31,11 @@ class Store(context: Context) {
         get() = p.getString("verified", null)
         set(v) = p.edit().putString("verified", v).apply()
 
+    /** A Seeker Genesis Token found in the verified wallet (checked onchain), or null. */
+    var seekerGenesis: String?
+        get() = p.getString("sgt", null)
+        set(v) = p.edit().putString("sgt", v).apply()
+
     var lastCheckMs: Long
         get() = p.getLong("lastCheck", 0)
         set(v) = p.edit().putLong("lastCheck", v).apply()
@@ -66,6 +71,7 @@ class Store(context: Context) {
         putOpt("pool", s.poolAddress); putOpt("poolName", s.poolName); putOpt("dex", s.dex); putOpt("poolAt", s.poolCreatedAtMs)
         putOpt("liq", s.liquidityUsd); putOpt("c1h", s.change1hPct); putOpt("c24h", s.change24hPct)
         putOpt("b1h", s.buys1h); putOpt("s1h", s.sells1h); putOpt("by1h", s.buyers1h); putOpt("sl1h", s.sellers1h)
+        putOpt("sellUsd", s.sellUsd1h); putOpt("buyUsd", s.buyUsd1h); putOpt("maxSell", s.maxSellUsd1h)
         putOpt("holders", s.holders); putOpt("top10", s.top10Pct); putOpt("mintA", s.mintAuthority); putOpt("freezeA", s.freezeAuthority)
         putOpt("infoAt", s.infoAtMs); put("t", s.takenAtMs)
     }
@@ -77,6 +83,7 @@ class Store(context: Context) {
         poolCreatedAtMs = o.optDoubleOrNull("poolAt")?.toLong(),
         liquidityUsd = o.optDoubleOrNull("liq"), change1hPct = o.optDoubleOrNull("c1h"), change24hPct = o.optDoubleOrNull("c24h"),
         buys1h = o.optIntOrNull("b1h"), sells1h = o.optIntOrNull("s1h"), buyers1h = o.optIntOrNull("by1h"), sellers1h = o.optIntOrNull("sl1h"),
+        sellUsd1h = o.optDoubleOrNull("sellUsd"), buyUsd1h = o.optDoubleOrNull("buyUsd"), maxSellUsd1h = o.optDoubleOrNull("maxSell"),
         holders = o.optDoubleOrNull("holders")?.toLong(), top10Pct = o.optDoubleOrNull("top10"),
         mintAuthority = if (o.has("mintA")) o.optBoolean("mintA") else null,
         freezeAuthority = if (o.has("freezeA")) o.optBoolean("freezeA") else null,

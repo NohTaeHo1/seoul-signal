@@ -2,6 +2,7 @@ package com.rugbell.data
 
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 object Rules {
     private const val DAY_MS = 24L * 60 * 60 * 1000
@@ -11,37 +12,83 @@ object Rules {
         if (s.mintAuthority == true) out += Warning("Mint authority", "Someone can still mint new supply.")
         if (s.freezeAuthority == true) out += Warning("Freeze authority", "Someone can freeze token accounts.")
         s.liquidityUsd?.let { if (it < 10_000) out += Warning("Thin liquidity", "Main pool holds ${usd(it)}.") }
-        s.poolCreatedAtMs?.let { if (nowMs - it < 7 * DAY_MS) out += Warning("New pool", "Main pool is ${ageText(nowMs - it)} old.") }
+        s.poolCreatedAtMs?.let { if (nowMs - it < 7 * DAY_MS) out += Warning("New pool", "Main pool is ${ago(nowMs - it)} old.") }
         s.top10Pct?.let { if (it > 80) out += Warning("Concentrated", "Top 10 wallets hold ${pct(it)}.") }
         return out
+    }
+
+    /**
+     * In a constant-product pool, a price move alone changes the pool's USD liquidity by about sqrt(newPrice / oldPrice).
+     * Returns how much more liquidity left than that (0.30 = 30% beyond the price effect), or null when it can't be told.
+     */
+    fun liquidityPulledFraction(prev: TokenSnap, cur: TokenSnap): Double? {
+        val l0 = prev.liquidityUsd ?: return null
+        val l1 = cur.liquidityUsd ?: return null
+        if (l0 <= 0 || prev.poolAddress == null || prev.poolAddress != cur.poolAddress) return null
+        val p0 = prev.priceUsd
+        val p1 = cur.priceUsd
+        val implied = if (p0 != null && p1 != null && p0 > 0 && p1 > 0) sqrt(p1 / p0) else 1.0
+        return 1.0 - (l1 / l0) / implied
     }
 
     /** Compares the new reading with the previous one. Only real changes in the data can raise an alarm. */
     fun alarms(prev: TokenSnap?, cur: TokenSnap, sens: Sensitivity): List<Alarm> {
         val out = mutableListOf<Alarm>()
-        if (prev != null && prev.poolAddress == cur.poolAddress) {
-            val a = prev.liquidityUsd
-            val b = cur.liquidityUsd
-            if (a != null && b != null && a > 0) {
-                val dropPct = (a - b) / a * 100
-                if (dropPct >= sens.liquidityDropPct) {
-                    out += Alarm(cur.mint, cur.symbol, AlarmKind.LIQUIDITY_DROP,
-                        "${cur.symbol}: liquidity down ${pct(dropPct)}",
-                        "Main pool went from ${usd(a)} to ${usd(b)} since ${ago(cur.takenAtMs - prev.takenAtMs)} ago.")
+        if (prev != null) {
+            liquidityPulledFraction(prev, cur)?.let { f ->
+                if (f * 100 >= sens.liquidityPulledPct) {
+                    val priceMove = if (prev.priceUsd != null && cur.priceUsd != null && prev.priceUsd > 0) (cur.priceUsd / prev.priceUsd - 1) * 100 else null
+                    out += Alarm(cur.mint, cur.symbol, AlarmKind.LIQUIDITY_PULLED,
+                        "${cur.symbol}: liquidity pulled from its main pool",
+                        "Pool went from ${usd(prev.liquidityUsd)} to ${usd(cur.liquidityUsd)} in ${ago(cur.takenAtMs - prev.takenAtMs)}" +
+                            (priceMove?.let { ", ${pct(f * 100)} more than the ${signedPct(it)} price move explains." } ?: "."))
+                }
+            }
+            if (prev.top10Pct != null && cur.top10Pct != null) {
+                val shift = cur.top10Pct - prev.top10Pct
+                if (abs(shift) >= sens.holderShiftPts) {
+                    out += if (shift < 0) {
+                        Alarm(cur.mint, cur.symbol, AlarmKind.HOLDER_SHIFT,
+                            "${cur.symbol}: large holders are exiting",
+                            "Top 10 wallets went from ${pct(prev.top10Pct)} to ${pct(cur.top10Pct)} of supply.")
+                    } else {
+                        Alarm(cur.mint, cur.symbol, AlarmKind.HOLDER_SHIFT,
+                            "${cur.symbol}: supply is concentrating",
+                            "Top 10 wallets went from ${pct(prev.top10Pct)} to ${pct(cur.top10Pct)} of supply.")
+                    }
                 }
             }
         }
+        // sell pressure: by count (many wallets selling) or by value (a few wallets selling a lot)
         val sells = cur.sells1h ?: 0
         val buys = cur.buys1h ?: 0
-        if (sells + buys >= sens.minTrades1h) {
+        val byCount = sells + buys >= sens.minTrades1h && run {
             val ratio = if (buys == 0) sells.toDouble() else sells.toDouble() / buys
             val sellers = cur.sellers1h ?: 0
             val buyers = cur.buyers1h ?: 0
             val walletRatio = if (buyers == 0) sellers.toDouble() else sellers.toDouble() / buyers
-            if (ratio >= sens.sellRatio && walletRatio >= sens.sellRatio * 0.75) {
-                out += Alarm(cur.mint, cur.symbol, AlarmKind.SELL_PRESSURE,
-                    "${cur.symbol}: sellers outnumber buyers",
-                    "Last hour: $sells sells vs $buys buys, $sellers sellers vs $buyers buyers.")
+            ratio >= sens.sellRatio && walletRatio >= sens.sellRatio * 0.75
+        }
+        val sellUsd = cur.sellUsd1h ?: 0.0
+        val buyUsd = cur.buyUsd1h ?: 0.0
+        val byValue = sellUsd >= sens.minSellUsd1h && sellUsd >= sens.sellUsdRatio * buyUsd
+        if (byCount || byValue) {
+            val detail = buildString {
+                append("Last hour: $sells sells vs $buys buys")
+                if (cur.sellers1h != null && cur.buyers1h != null) append(", ${cur.sellers1h} sellers vs ${cur.buyers1h} buyers")
+                if (cur.sellUsd1h != null && cur.buyUsd1h != null) append("; ${usd(sellUsd)} sold vs ${usd(buyUsd)} bought")
+                append(".")
+            }
+            out += Alarm(cur.mint, cur.symbol, AlarmKind.SELL_PRESSURE, "${cur.symbol}: selling outweighs buying", detail)
+        }
+        val maxSell = cur.maxSellUsd1h
+        val liq = cur.liquidityUsd
+        if (maxSell != null && liq != null && liq > 0) {
+            val share = maxSell / liq * 100
+            if (maxSell >= sens.minLargeSellUsd && share >= sens.largeSellPctOfLiquidity) {
+                out += Alarm(cur.mint, cur.symbol, AlarmKind.LARGE_SELL,
+                    "${cur.symbol}: one wallet sold ${usd(maxSell)}",
+                    "A single sell in the last hour equal to ${pct(share)} of the main pool's liquidity (${usd(liq)}).")
             }
         }
         cur.change1hPct?.let {
@@ -49,14 +96,6 @@ object Rules {
                 out += Alarm(cur.mint, cur.symbol, AlarmKind.PRICE_DROP,
                     "${cur.symbol}: down ${pct(abs(it))} in an hour",
                     "Price in the main pool: ${price(cur.priceUsd)}.")
-            }
-        }
-        if (prev?.top10Pct != null && cur.top10Pct != null) {
-            val jump = cur.top10Pct - prev.top10Pct
-            if (jump >= sens.top10JumpPts) {
-                out += Alarm(cur.mint, cur.symbol, AlarmKind.HOLDER_CONCENTRATION,
-                    "${cur.symbol}: top 10 wallets now hold ${pct(cur.top10Pct)}",
-                    "Up ${String.format(Locale.US, "%.1f", jump)} points from ${pct(prev.top10Pct)}.")
             }
         }
         return out
@@ -90,6 +129,4 @@ object Rules {
             else -> "${m / (24 * 60)} days"
         }
     }
-
-    fun ageText(ms: Long): String = ago(ms)
 }

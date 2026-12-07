@@ -77,11 +77,45 @@ class Api(private val baseUrl: String) {
         return out.distinct()
     }
 
+    data class TradeStats(val sellUsd1h: Double, val buyUsd1h: Double, val maxSellUsd1h: Double)
+
+    /** The main pool's trades in the last hour (from its most recent trades): USD sold, USD bought, largest sell. */
+    suspend fun trades(pool: String, nowMs: Long = System.currentTimeMillis()): TradeStats {
+        var sell = 0.0
+        var buy = 0.0
+        var maxSell = 0.0
+        get("/v1/trades?pool=" + enc(pool)).optJSONArray("data")?.forEachObject { t ->
+            val a = t.optJSONObject("attributes") ?: return@forEachObject
+            val ts = runCatching { OffsetDateTime.parse(a.optString("block_timestamp")).toInstant().toEpochMilli() }.getOrNull() ?: return@forEachObject
+            if (nowMs - ts > 60 * 60 * 1000) return@forEachObject
+            val usd = a.optDoubleOrNull("volume_in_usd") ?: return@forEachObject
+            when (a.optString("kind")) {
+                "sell" -> { sell += usd; if (usd > maxSell) maxSell = usd }
+                "buy" -> buy += usd
+            }
+        }
+        return TradeStats(sell, buy, maxSell)
+    }
+
+    /** Base tokens of today's trending Solana pools on Coingecko, for trying the app without a funded wallet. */
+    suspend fun trending(): List<String> {
+        val out = mutableListOf<String>()
+        get("/v1/trending").optJSONArray("data")?.forEachObject { p -> baseMint(p)?.let { out += it } }
+        return out.filter { it !in STABLES && it != WSOL }.distinct()
+    }
+
+    /** Seeker Genesis Token mints held by the wallet (verified onchain by the proxy through Token-2022 group membership). */
+    suspend fun seekerGenesis(owner: String): List<String> {
+        val out = mutableListOf<String>()
+        get("/v1/seeker?owner=" + enc(owner)).optJSONArray("sgt")?.let { a -> for (i in 0 until a.length()) out += a.optString(i) }
+        return out
+    }
+
     /** SPL token balances of a wallet (Solana mainnet RPC via the proxy). */
     suspend fun holdings(owner: String): List<String> {
         val out = mutableListOf<String>()
         get("/v1/holdings?owner=" + enc(owner)).optJSONArray("tokens")?.forEachObject { out += it.optString("mint") }
-        return out.filter { it.isNotBlank() && it !in STABLES }.distinct()
+        return out.filter { it.isNotBlank() && it !in STABLES && it != WSOL }.distinct()
     }
 
     private fun authority(a: JSONObject, key: String): Boolean? {
@@ -125,6 +159,9 @@ class Api(private val baseUrl: String) {
             "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", // USDC
             "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", // USDT
         )
+        const val WSOL = "So11111111111111111111111111111111111111112"
+        /** SKR, the Solana Mobile ecosystem token (docs.solanamobile.com/solana-mobile-stack/skr) */
+        const val SKR = "SKRbvo6Gf7GondiT3BbTfuRDPqLWei4j2Qy2NPGZhW3"
         private val B58 = Regex("[1-9A-HJ-NP-Za-km-z]{32,44}")
 
         /** Solana-looking addresses in shared text (a mint, or a pool from a DEX link). */

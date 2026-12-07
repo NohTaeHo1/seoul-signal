@@ -25,6 +25,7 @@ import com.rugbell.data.Alarm
 import com.rugbell.data.Api
 import com.rugbell.data.Checker
 import com.rugbell.data.Store
+import com.rugbell.widget.RugbellWidget
 import java.util.concurrent.TimeUnit
 
 /** Background check every 15 minutes (Android's minimum for periodic work), even when the app is closed. */
@@ -34,6 +35,7 @@ class WatchWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx,
         if (store.watchlist.isEmpty()) return Result.success()
         val r = Checker(Api(BuildConfig.PROXY_URL), store).run()
         r.newAlarms.forEach { Alarms.post(applicationContext, it) }
+        RugbellWidget.refresh(applicationContext)
         return if (r.error != null) Result.retry() else Result.success()
     }
 
@@ -57,7 +59,10 @@ object Alarms {
             val nm = ctx.getSystemService(NotificationManager::class.java)
             if (nm.getNotificationChannel(CHANNEL) == null) {
                 nm.createNotificationChannel(NotificationChannel(CHANNEL, "Rug alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-                    description = "Liquidity pulls, sell pressure, sharp drops and holder concentration on tokens you watch"
+                    description = "Liquidity pulls, sell pressure, large sells, sharp drops and holder shifts on tokens you watch"
+                    // a short ding-ding-dong, so an alarm in your pocket feels different from a chat message
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 120, 90, 120, 90, 450)
                 })
             }
         }

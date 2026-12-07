@@ -22,6 +22,12 @@ class Checker(private val api: Api, private val store: Store) {
         for (mint in mints) {
             var cur = fresh[mint] ?: continue
             val prev = store.snapshot(mint)
+            // who is selling, in dollars: the main pool's trades in the last hour
+            cur.poolAddress?.let { pool ->
+                runCatching { api.trades(pool, nowMs) }.getOrNull()?.let { t ->
+                    cur = cur.copy(sellUsd1h = t.sellUsd1h, buyUsd1h = t.buyUsd1h, maxSellUsd1h = t.maxSellUsd1h)
+                }
+            }
             // holders and authorities change slowly: refresh them at most hourly, otherwise carry them over
             val carried = cur.copy(holders = prev?.holders, top10Pct = prev?.top10Pct, mintAuthority = prev?.mintAuthority,
                 freezeAuthority = prev?.freezeAuthority, infoAtMs = prev?.infoAtMs)
