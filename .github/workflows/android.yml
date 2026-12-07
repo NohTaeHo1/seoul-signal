@@ -67,10 +67,28 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
           script: python3 ci/demo.py
 
-      - name: Contact sheet
+      - uses: actions/setup-python@v5
+        if: always()
+        with:
+          python-version: '3.11'
+
+      - name: Narration (Kokoro TTS, open weights under Apache-2.0, on the CI CPU)
         if: always()
         run: |
-          if [ -f out/demo.mp4 ]; then ffmpeg -loglevel error -y -i out/demo.mp4 -vf "fps=1/4,scale=200:-1,tile=8x4" -frames:v 1 out/sheet.png || true; fi
+          set +e
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng ffmpeg fonts-dejavu-core >/dev/null
+          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q "kokoro>=0.9.4" soundfile
+          python ci/narrate.py 2>&1 | tail -n 40
+          exit 0
+
+      - name: Demo video (step clips joined with captions and narration, under 3 minutes)
+        if: always()
+        run: |
+          command -v ffmpeg >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg fonts-dejavu-core >/dev/null)
+          python3 -I ci/video.py || true
+          if [ -f out/rugbell-demo-video.mp4 ]; then ffmpeg -loglevel error -y -i out/rugbell-demo-video.mp4 -vf "fps=1/5,scale=180:-1,tile=9x4" -frames:v 1 out/sheet.png || true; fi
           ls -la out
 
       - uses: actions/upload-artifact@v4

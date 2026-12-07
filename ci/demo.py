@@ -4,8 +4,9 @@
 Real data only: the app talks to the proxy on the CI host, which calls the live Coingecko API.
 Flow: connect (Fake Wallet authorize) -> sign in & import holdings (Fake Wallet signs) ->
 add tokens from a shared post and a pasted mint -> check -> alarms (if the live data crosses a threshold).
-Every step leaves a screenshot and the UI tree in out/.
+Every step leaves a screenshot and the UI tree in out/, and is recorded as its own clip (ci/video.py joins them).
 """
+import json
 import os
 import re
 import shlex
@@ -172,77 +173,126 @@ def scroll_top():
     time.sleep(1)
 
 
+CLIPS = []
+
+
+class Clip:
+    """Records one step of the demo as its own short clip, with the caption ci/video.py burns into it.
+
+    Android's screenrecord writes frames only when the screen changes, and only one recorder can run at a time,
+    so each step gets its own file; video.py joins them into one video under 3 minutes.
+    """
+
+    def __init__(self, caption, speed=1.0, hold=1.5):
+        self.caption, self.speed, self.hold = caption, speed, hold
+
+    def __enter__(self):
+        n = len(CLIPS) + 1
+        self.remote = "/sdcard/clip_%02d.mp4" % n
+        self.local = os.path.join(OUT, "clip_%02d.mp4" % n)
+        shell("rm -f " + self.remote)
+        self.proc = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "120", "--bit-rate", "6000000", self.remote])
+        time.sleep(1.2)
+        return self
+
+    def __exit__(self, *exc):
+        time.sleep(self.hold)
+        shell("pkill -INT screenrecord")
+        try:
+            self.proc.wait(timeout=20)
+        except subprocess.TimeoutExpired:
+            self.proc.kill()
+        time.sleep(1.5)
+        adb("pull", self.remote, self.local)
+        if os.path.exists(self.local) and os.path.getsize(self.local) > 0:
+            CLIPS.append({"file": os.path.basename(self.local), "caption": self.caption, "speed": self.speed})
+        else:
+            log("clip missing: " + self.caption)
+        with open(os.path.join(OUT, "clips.json"), "w", encoding="utf-8") as f:
+            json.dump(CLIPS, f, indent=1)
+        return False
+
+
 def main():
     log("install fake wallet: " + adb("install", "-r", "-g", os.path.join(OUT, "fakewallet.apk")).stdout.decode().strip())
     log("install app: " + adb("install", "-r", "-g", os.path.join(OUT, "rugbell-demo.apk")).stdout.decode().strip())
     shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % FAKE)
     time.sleep(4)
     shell("input keyevent KEYCODE_HOME")
-    rec = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "180", "--bit-rate", "6000000", "/sdcard/demo.mp4"])
-    time.sleep(1)
-    shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
-    time.sleep(5)
+    time.sleep(2)
+
+    with Clip("Rugbell: rug alarms for the Solana tokens you hold. A native Android app for Seeker.", hold=2.5):
+        shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % APP)
+        time.sleep(4)
     snap("home")
 
-    ok_connect = tap(text=r"^connect with", why="connect") and wallet_approve("authorize")
+    with Clip("Connect with Seeker Connect (Mobile Wallet Adapter). This recording uses the MWA Fake Wallet.", speed=1.3):
+        ok_connect = tap(text=r"^connect with", why="connect") and wallet_approve("authorize")
     snap("connected")
-    ok_sign = tap(rid="verify", why="sign in and import") and wallet_approve("sign")
-    time.sleep(6)
+
+    with Clip("Sign one message to prove the wallet is yours. Rugbell reads balances and never moves funds.", speed=1.3, hold=2.5):
+        ok_sign = tap(rid="verify", why="sign in and import") and wallet_approve("sign")
+        time.sleep(5)
     ns = snap("signed")
     signed = any(re.search(r"Signed \(", n["text"]) for n in ns)
 
     # the Fake Wallet holds nothing, like a judge's test wallet: start from today's trending tokens + SKR
-    ok_starter = tap(rid="starter", why="starter", wait=12)
+    with Clip("Empty wallet? Start with today's trending Solana pools on Coingecko, plus SKR.", speed=1.5, hold=2.5):
+        ok_starter = tap(rid="starter", why="starter", wait=12)
     snap("starter")
 
-    share("aping $JOB here, CA: " + JOB)
+    with Clip("Share a post from X or Telegram to Rugbell: it finds the contract address and starts watching.", hold=2):
+        share("aping $JOB here, CA: " + JOB)
     snap("shared_job")
-    tap(rid="paste", why="paste box")
-    shell("input text " + MIHAO)
-    time.sleep(1)
-    shell("input keyevent KEYCODE_BACK")
-    tap(rid="add", why="watch", wait=6)
+
+    with Clip("Or paste a mint address.", speed=1.5):
+        tap(rid="paste", why="paste box")
+        shell("input text " + MIHAO)
+        time.sleep(1)
+        shell("input keyevent KEYCODE_BACK")
+        tap(rid="add", why="watch", wait=6)
     snap("pasted_mihao")
     share("two more from the group chat: " + ORE + " and " + BP)
-    tap(rid="sens_SENSITIVE", why="sensitive")
-    snap("sensitivity")
-    scroll_top()
-    tap(rid="refresh", why="check now", wait=8)
-    snap("checked")
-    shell("input swipe 540 1700 540 700 400")
-    time.sleep(1)
-    snap("cards")
-    shell("input swipe 540 1700 540 700 400")
-    time.sleep(1)
-    snap("cards2")
-    ok_widget = pin_widget()
 
-    # a second reading a bit later: alarms only fire if the live data moved past a threshold
-    time.sleep(65)
-    scroll_top()
-    tap(rid="refresh", why="check again", wait=8)
-    snap("rechecked")
-    shell("cmd statusbar expand-notifications")
-    time.sleep(3)
-    snap("notifications")
-    shell("cmd statusbar collapse")
-    time.sleep(1)
-    scroll_top()
-    tap(text=r"^(JOB|MIHAO|ORE|BP)$", why="token detail", wait=3)
+    with Clip("Two sensitivity levels. Every threshold is spelled out on screen.", speed=1.3, hold=2.5):
+        tap(rid="sens_SENSITIVE", why="sensitive")
+    snap("sensitivity")
+
+    with Clip("Check now. Live Coingecko onchain data: liquidity pulled beyond the price move, dumps by count and by dollars, large single sells, sharp drops.", speed=1.3, hold=3):
+        scroll_top()
+        tap(rid="refresh", why="check now", wait=8)
+    snap("checked")
+
+    with Clip("Plain-language risk cards for every token you watch.", hold=1.5):
+        shell("input swipe 540 1700 540 900 900")
+        time.sleep(2.5)
+        shell("input swipe 540 1700 540 900 900")
+        time.sleep(2.5)
+    snap("cards")
+
+    with Clip("A home screen widget shows the riskiest tokens first.", speed=1.3, hold=2.5):
+        ok_widget = pin_widget()
+
+    with Clip("Every 15 minutes in the background, even with the app closed, alarms arrive as notifications. Tap one to see why.", hold=2):
+        shell("cmd statusbar expand-notifications")
+        time.sleep(3)
+        ns = snap("notifications")
+        note = find(ns, text=r"^[^ ]+: (selling outweighs|one wallet sold|down \d|liquidity pulled|large holders|supply is)")
+        if note:
+            tap_node(note, "notification")
+            time.sleep(4)
+        else:
+            shell("cmd statusbar collapse")
+            time.sleep(1)
+            scroll_top()
+            tap(text=r"^(JOB|MIHAO|ORE|BP)$", why="token detail", wait=3)
     snap("detail")
     shell("input keyevent KEYCODE_BACK")
     time.sleep(2)
 
-    shell("pkill -INT screenrecord")
-    try:
-        rec.wait(timeout=20)
-    except subprocess.TimeoutExpired:
-        rec.kill()
-    time.sleep(2)
-    adb("pull", "/sdcard/demo.mp4", os.path.join(OUT, "demo.mp4"))
     with open(os.path.join(OUT, "logcat.txt"), "wb") as f:
         f.write(adb("logcat", "-d", "-t", "5000").stdout)
-    log("connect=%s sign=%s signedMessageShown=%s starter=%s widget=%s" % (ok_connect, ok_sign, signed, ok_starter, ok_widget))
+    log("connect=%s sign=%s signedMessageShown=%s starter=%s widget=%s clips=%d" % (ok_connect, ok_sign, signed, ok_starter, ok_widget, len(CLIPS)))
     return 0 if (ok_connect and ok_sign and signed) else 1
 
 
