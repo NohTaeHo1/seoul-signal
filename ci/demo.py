@@ -233,7 +233,7 @@ def main():
         ok_connect = tap(text=r"^connect with", why="connect") and wallet_approve("authorize")
     snap("connected")
 
-    with Clip("Sign one message to prove the wallet is yours. Rugbell reads balances and never moves funds.", speed=1.3, hold=2.5):
+    with Clip("Sign one message to prove the wallet is yours. Rugbell reads balances and never moves funds.", speed=1.5, hold=2.5):
         ok_sign = tap(rid="verify", why="sign in and import") and wallet_approve("sign")
         time.sleep(5)
     ns = snap("signed")

@@ -4,7 +4,13 @@
 
 A native Android app for Solana Mobile (Seeker), built for the Long Tail hackathon (Seeker Mobile Apps track). Market data: Coingecko API. Wallet: Seeker Connect / Mobile Wallet Adapter.
 
-> Status: in active development during the hackathon (Dec 2026). APK, screenshots and demo video are added below as they are ready.
+> Status: in active development during the hackathon (Dec 2026). APK and demo video link are added below as they are ready.
+
+| Alarms first | Notifications | Home screen widget | Why it fired |
+|---|---|---|---|
+| <img src="docs/screenshots/1-alarms.png" width="200" alt="Home screen: recent alarms and risk cards"> | <img src="docs/screenshots/2-notifications.png" width="200" alt="Alarm notifications grouped"> | <img src="docs/screenshots/3-widget.png" width="200" alt="Home screen widget with the riskiest tokens"> | <img src="docs/screenshots/4-detail.png" width="200" alt="Token detail opened from a notification"> |
+
+Screenshots from the CI demo run (Android emulator, MWA Fake Wallet, live Coingecko data on Dec 7, 2026).
 
 ## The problem
 
