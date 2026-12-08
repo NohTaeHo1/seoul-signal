@@ -44,7 +44,9 @@
         <button class="btn" id="btnLive">Refresh live prices</button>
       </div>
     </div>
-    <div class="card"><h3>Share card</h3><canvas id="shareCanvas" width="1200" height="675"></canvas></div>
+    <div class="card"><h3>Share card</h3>
+      <div class="controls" id="cardKind"><button class="chip on" data-c="today">Today's signal</button><button class="chip" data-c="effect">The Seoul effect</button></div>
+      <canvas id="shareCanvas" width="1200" height="675"></canvas></div>
   </div>
 
   <section class="block" id="driven">
@@ -85,6 +87,7 @@
       </div>
     </div>
     <div class="tblwrap"><table class="tbl" id="tblEffect"></table></div>
+    <div class="btns"><button class="btn" id="csvEffect">Download these listings (CSV)</button></div>
     <p class="attr">Listing dates, networks and contracts: Upbit announcements (each date links to the notice) · Prices, volumes and market caps: Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a></p>
   </section>
 
@@ -100,6 +103,7 @@
       <label><input type="checkbox" id="hideRisky" checked> hide tokens with onchain risk flags <span id="riskCount"></span></label>
     </div>
     <div class="tblwrap"><table class="tbl" id="tblWatch"></table></div>
+    <div class="btns"><button class="btn" id="csvWatch">Download the full list (CSV)</button></div>
     <p class="attr">Market data and exchange listings: Data provided by <a href="https://www.coingecko.com" target="_blank" rel="noopener">CoinGecko</a> · Liquidity, holders and authorities: <span class="onchainAttr">On-chain data powered by <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">CoinGecko API</a></span></p>
   </section>
 

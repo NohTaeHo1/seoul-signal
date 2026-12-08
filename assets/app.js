@@ -309,6 +309,7 @@
 
   /* ---------- Share card ---------- */
   function drawCard() {
+    if (S.cardKind === 'effect' && S.listings && S.listings.summary) return drawEffectCard();
     var L = S.latest; var c = $('shareCanvas'); var x = c.getContext('2d'); if (!L) return;
     x.fillStyle = '#0d1017'; x.fillRect(0, 0, 1200, 675);
     x.fillStyle = '#ff5a6e'; x.beginPath(); x.arc(70, 72, 9, 0, Math.PI * 2); x.fill();
@@ -332,6 +333,61 @@
       x.fillStyle = '#9d8cff'; x.font = '600 22px Inter, sans-serif'; x.fillText('Outside Seoul: ' + w.symbol + ' shares ' + w.match + '/5 traits with Korea-listed Solana tokens', 60, 615);
     }
     x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data: CoinGecko API · not financial advice', 60, 650);
+  }
+
+  // the Seoul effect on one card: the same medians as section 02's KPI cards
+  function drawEffectCard() {
+    var m = S.listings.summary; var c = $('shareCanvas'); var x = c.getContext('2d');
+    var since = new Date(m.since + 'T00:00:00Z').toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    x.fillStyle = '#0d1017'; x.fillRect(0, 0, 1200, 675);
+    x.fillStyle = '#ff5a6e'; x.beginPath(); x.arc(70, 72, 9, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#e8edf5'; x.font = '800 26px Inter, sans-serif'; x.fillText('SEOUL SIGNAL', 92, 82);
+    if (S.latest) { x.fillStyle = '#8d99ad'; x.font = '500 20px "JetBrains Mono", monospace'; x.fillText(S.latest.generatedAt.slice(0, 16).replace('T', ' ') + ' UTC', 860, 82); }
+    x.fillStyle = '#8d99ad'; x.font = '600 22px Inter, sans-serif'; x.fillText('The Seoul effect: what an Upbit KRW listing did to Solana tokens', 60, 160);
+    x.fillStyle = '#e8edf5'; x.font = '700 28px Inter, sans-serif';
+    x.fillText(m.solanaListings + ' of ' + m.krwListings + ' Upbit KRW listings since ' + since + ' were on the Solana network', 60, 215);
+    var boxes = [
+      ['7 days before the notice', m.medXPre7, 'median, vs SOL'],
+      ['Day 1', m.medX1, 'median, vs SOL'],
+      ['Day 30', m.medX30, m.beatSol30 + ' of ' + m.withX30 + ' beat SOL'],
+      ['Day 30 vs 7-day peak', m.medFade30, 'median']
+    ];
+    boxes.forEach(function (b, i) {
+      var bx = 60 + i * 275;
+      x.fillStyle = '#141a24'; x.fillRect(bx, 270, 255, 230);
+      x.fillStyle = '#8d99ad'; x.font = '600 20px Inter, sans-serif'; x.fillText(b[0], bx + 18, 312);
+      var v = num(b[1]);
+      x.fillStyle = v === null ? '#8d99ad' : v >= 0 ? '#3dd6c0' : '#ff5a6e'; x.font = '700 54px "JetBrains Mono", monospace'; x.fillText(pct(v, 1), bx + 14, 405);
+      x.fillStyle = '#8d99ad'; x.font = '500 19px Inter, sans-serif'; x.fillText(b[2], bx + 18, 470);
+    });
+    x.fillStyle = '#8d99ad'; x.font = '500 20px Inter, sans-serif';
+    x.fillText('Returns from the CoinGecko daily price on the notice day. Only notices naming the Solana network count.', 60, 560);
+    x.fillText('Listing dates and networks: Upbit announcements.', 60, 592);
+    x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data: CoinGecko API · not financial advice', 60, 650);
+  }
+
+  /* ---------- CSV export: the same rows the page reads, nothing recomputed ---------- */
+  function csvCell(v) {
+    if (v === null || v === undefined) return '';
+    var s = Array.isArray(v) ? v.join('; ') : String(v);
+    return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+  }
+  function downloadCsv(name, rows) {
+    if (!rows || !rows.length) return;
+    var flat = rows.map(function (r) {
+      var o = {};
+      Object.keys(r).forEach(function (k) {
+        var v = r[k];
+        if (v && typeof v === 'object' && !Array.isArray(v)) Object.keys(v).forEach(function (k2) { o[k + '.' + k2] = v[k2]; });
+        else o[k] = v;
+      });
+      return o;
+    });
+    var keys = []; flat.forEach(function (o) { Object.keys(o).forEach(function (k) { if (keys.indexOf(k) < 0) keys.push(k); }); });
+    var lines = [keys.join(',')].concat(flat.map(function (o) { return keys.map(function (k) { return csvCell(o[k]); }).join(','); }));
+    var a = document.createElement('a'); a.download = name;
+    a.href = URL.createObjectURL(new Blob([lines.join('\n') + '\n'], { type: 'text/csv' }));
+    a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   }
 
   /* ---------- Live refresh (keyless public API) ---------- */
@@ -370,7 +426,12 @@
       b.addEventListener('click', function () { S.effBasis = b.getAttribute('data-b'); Array.prototype.forEach.call(document.querySelectorAll('#effBasis .chip'), function (o) { o.classList.toggle('on', o === b); }); renderEffect(); });
     });
     $('btnLive').addEventListener('click', refreshLive);
-    $('btnPng').addEventListener('click', function () { var a = document.createElement('a'); a.download = 'seoul-signal.png'; a.href = $('shareCanvas').toDataURL('image/png'); a.click(); });
+    $('btnPng').addEventListener('click', function () { var a = document.createElement('a'); a.download = S.cardKind === 'effect' ? 'seoul-signal-seoul-effect.png' : 'seoul-signal.png'; a.href = $('shareCanvas').toDataURL('image/png'); a.click(); });
+    Array.prototype.forEach.call(document.querySelectorAll('#cardKind .chip'), function (b) {
+      b.addEventListener('click', function () { S.cardKind = b.getAttribute('data-c'); Array.prototype.forEach.call(document.querySelectorAll('#cardKind .chip'), function (o) { o.classList.toggle('on', o === b); }); drawCard(); });
+    });
+    $('csvEffect').addEventListener('click', function () { downloadCsv('seoul-signal-upbit-solana-listings.csv', S.listings && S.listings.events); });
+    $('csvWatch').addEventListener('click', function () { downloadCsv('seoul-signal-lookalikes.csv', S.watch && S.watch.candidates); });
     var repo = document.querySelector('meta[name="repo"]'); if (repo) $('repoLink').href = repo.content;
   }
 
