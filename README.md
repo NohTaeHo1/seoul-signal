@@ -31,7 +31,8 @@ Seoul Signal answers all three with CoinGecko data and refreshes itself through 
 | **The Seoul effect** | Every Upbit KRW listing notice since April 2026, read from Upbit's announcement API. Tokens listed **on the Solana network** (network and contract come from the notice itself) get an event study: price against SOL on day 1, 7 and 30 after the notice, the volume jump on listing day, market cap 30 days before, and today's Korean share. Plus a count of Upbit KRW listings by network. |
 | **Outside Seoul: the look-alike list** | Solana-native crypto tokens with no KRW market (tokenized stocks and ETFs, funds, stablecoins, and LP or yield tokens are left out, since Korean exchanges do not list them as tokens), scored on five traits that today's Korea-listed Solana tokens share: global CEX listings, onchain DEX liquidity, holder count, market cap and volume. Onchain risk flags (mint authority, freeze authority, honeypot, top-10 concentration) are shown and filtered by default. |
 | **Over time** | The baseline and SOL's extra premium, one point per hourly snapshot. |
-| **Share card** | A 1200×675 PNG summary of the day, plus a one-click X post with an auto-written line. |
+| **Share card** | Two 1200×675 PNG cards: today's signal, and the Seoul effect (the listing study's medians). Plus a one-click X post with an auto-written line. |
+| **Open data** | The listing study and the full look-alike list download as CSV, straight from the JSON the page reads. |
 
 The watchlist describes resemblance. It does **not** predict listings, and the page says so.
 
