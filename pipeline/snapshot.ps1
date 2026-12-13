@@ -369,7 +369,7 @@ $dex = Get-OnchainPrices $listedAddrs
 $listed = @()
 foreach ($id in $listedIds) {
   $c = $ecoById[$id]; $g = ConvertTo-Num $c.current_price; $gv = ConvertTo-Num $c.total_volume
-  $exObj = [ordered]@{}; $krVol = 0.0; $bestPrem = $null
+  $exObj = [ordered]@{}; $krVol = 0.0; $offCgVol = 0.0; $bestPrem = $null
   foreach ($ex in @('upbit', 'bithumb')) {
     if (-not $kr[$id].ContainsKey($ex)) { continue }
     $t = $kr[$id][$ex]
@@ -377,10 +377,12 @@ foreach ($id in $listedIds) {
     if ($g -gt 0 -and $t.usd -gt 0) { $prem = ($t.usd / $g - 1) * 100; if ($usdtPrem.ContainsKey($ex)) { $excess = ((1 + $prem / 100) / (1 + $usdtPrem[$ex] / 100) - 1) * 100 } }
     if ($t.volUsd) { $krVol += $t.volUsd }
     $src = 'coingecko'; if ($t.PSObject.Properties['src'] -and $t.src) { $src = $t.src }
+    # a market CoinGecko does not track (read from Bithumb's own API) is not inside CoinGecko's global volume either
+    if ($src -ne 'coingecko' -and $t.volUsd) { $offCgVol += $t.volUsd }
     $exObj[$ex] = [ordered]@{ krw = $t.krw; usd = (Get-Round $t.usd 8); volUsd = (Get-Round $t.volUsd 0); premPct = (Get-Round $prem 2); excessPct = (Get-Round $excess 2); src = $src }
     if ($ex -eq 'upbit' -or $null -eq $bestPrem) { $bestPrem = $excess }
   }
-  $share = $null; if ($gv -gt 0) { $share = $krVol / $gv * 100 }
+  $share = $null; if ($gv -gt 0) { $share = $krVol / ($gv + $offCgVol) * 100 }
   $kn = Get-KrNetwork $id
   $flags = @()
   if ($krVol -lt 20000) { $flags += 'thin_kr_volume' }
@@ -583,7 +585,7 @@ if ($true) {
   # map Solana listings to CoinGecko ids: contract first, then the Upbit symbol seen in CoinGecko tickers
   $addrToId = @{}; foreach ($k2 in $mintMap.Keys) { $addrToId[[string]$mintMap[$k2]] = $k2 }
   if ($list) { foreach ($c in $list) { if ($c.platforms -and $c.platforms.solana) { $addrToId[[string]$c.platforms.solana] = [string]$c.id } } }
-  $ListingsSchema = 2   # bump when event fields change, so cached settled events are recomputed
+  $ListingsSchema = 3   # bump when event fields change, so cached settled events are recomputed
   $oldEv = @{}; if ($listings -and $listings.events -and [int]$listings.schema -eq $ListingsSchema) { foreach ($e in $listings.events) { $oldEv[[string]$e.noticeId + '|' + $e.symbol] = $e } }
   $solRows = @($rowsL | Where-Object { $_.network -eq 'Solana' -and $Stable -notcontains ([string]$_.symbol).ToLower() })
   $events = @(); $solChart = $null; $chartCalls = 0
@@ -618,7 +620,9 @@ if ($true) {
     if ($P[0] -and [double]$P[0][0] -gt ($ms0 - 7 * $day)) { $rPre = $null }
     # tokens that launched shortly before the notice mix launch dynamics into the listing move: flag them
     $tokenAge = ($ms0 - [double]$P[0][0]) / $day
-    $ageDays = $null; if ($tokenAge -lt 300) { $ageDays = [Math]::Max(0, [Math]::Round($tokenAge, 0)) }
+    # the chart covers 365 days: when it starts at the window's edge, the token is older than the window and its age is unknown
+    $windowStart = [double]$P[-1][0] - 365 * $day
+    $ageDays = $null; if ($tokenAge -lt 300 -and ([double]$P[0][0] - $windowStart) -gt 3 * $day) { $ageDays = [Math]::Max(0, [Math]::Round($tokenAge, 0)) }
     # pump and fade: highest daily close in the 7 days after the notice, and where day 30 sits against it
     $peak = $null
     foreach ($pt in $P) { $tt = [double]$pt[0]; if ($tt -gt $ms0 -and $tt -le ($ms0 + 7 * $day) -and $tt -le ($ms0 + $ageD * $day)) { if ($null -eq $peak -or [double]$pt[1] -gt [double]$peak[1]) { $peak = $pt } } }
@@ -683,7 +687,16 @@ $sol = $null; foreach ($l in $listed) { if ($l.id -eq 'solana') { $sol = $l; bre
 $story = @()
 if ($usdtPrem.ContainsKey('upbit')) { $story += ('Korea pays ' + ('{0:N2}' -f $usdtPrem['upbit']) + '% over the dollar rate for USDT on Upbit. That gap is the baseline kimchi premium, so a token only shows extra Korean demand when it trades above it.') }
 if ($topShare.Count -gt 0) { $story += ('Most Korea-driven Solana token: ' + $topShare[0].symbol + '. Upbit and Bithumb handle ' + ('{0:N0}' -f $topShare[0].krSharePct) + '% of its reported global volume.') }
-if ($topExcess.Count -gt 0) { $story += ('Biggest extra premium: ' + $topExcess[0].symbol + ' at ' + ('{0:+0.00;-0.00}' -f $topExcess[0].excessPct) + '% above the USDT baseline.') }
+if ($topExcess.Count -gt 0) {
+  # put the top value next to the normal spread, so a small gap is not read as a signal
+  $exVals = @($clean | Where-Object { $null -ne $_.excessPct } | ForEach-Object { [double]$_.excessPct } | Sort-Object)
+  $rangeTxt = ''
+  if ($exVals.Count -ge 10) {
+    $p10 = $exVals[[int][Math]::Floor(0.1 * ($exVals.Count - 1))]; $p90 = $exVals[[int][Math]::Ceiling(0.9 * ($exVals.Count - 1))]
+    $rangeTxt = ' For scale, the middle 80% of these tokens sit between ' + ('{0:+0.0;-0.0}' -f $p10) + '% and ' + ('{0:+0.0;-0.0}' -f $p90) + '%.'
+  }
+  $story += ('Biggest extra premium: ' + $topExcess[0].symbol + ' at ' + ('{0:+0.00;-0.00}' -f $topExcess[0].excessPct) + '% above the USDT baseline.' + $rangeTxt)
+}
 if ($listings -and $listings.summary -and [int]$listings.summary.withX30 -gt 0) {
   $sinceTxt = ([DateTime]::Parse([string]$listings.summary.since, [Globalization.CultureInfo]::InvariantCulture)).ToString('MMMM', [Globalization.CultureInfo]::InvariantCulture)
   $story += ('The Seoul effect: Upbit opened KRW markets for ' + $listings.summary.solanaListings + ' Solana-network tokens since ' + $sinceTxt + '. Thirty days after the notice, the median one stood ' + ('{0:+0.0;-0.0}' -f [double]$listings.summary.medX30) + '% against SOL, and ' + $listings.summary.beatSol30 + ' of ' + $listings.summary.withX30 + ' beat SOL.')

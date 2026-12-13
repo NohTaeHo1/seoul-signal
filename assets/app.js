@@ -41,7 +41,8 @@
     if (L.sol && L.sol.kr) setKpi('kpiSol', pct(L.sol.excessPct), 'SOL ₩' + Number(L.sol.kr.upbit ? L.sol.kr.upbit.krw : 0).toLocaleString() + ' on Upbit · global ' + price(L.sol.globalUsd), cls(L.sol.excessPct));
     var tot = 0; (L.listed || []).forEach(function (r) { if (!isHidden(r)) tot += Number(r.krVolUsd || 0); });
     var nSol = (L.listed || []).filter(function (r) { return r.id !== 'solana' && (!r.network || r.network === 'solana'); }).length;
-    setKpi('kpiVol', usd(tot), nSol + ' Solana tokens with a KRW market, moved on the Solana network');
+    var nApi = (L.listed || []).filter(function (r) { return !isHidden(r) && r.kr && r.kr.bithumb && r.kr.bithumb.src === 'bithumb_api'; }).length;
+    setKpi('kpiVol', usd(tot), nSol + ' Solana tokens with a KRW market, moved on the Solana network' + (nApi ? ' · ' + nApi + ' Bithumb markets read from Bithumb\'s own API' : ''));
     $('stamp').innerHTML = 'data ' + esc(ago(L.generatedAt)) + '<span class="stampTs"> · ' + esc(L.generatedAt.replace('T', ' ').replace('Z', ' UTC')) + '</span>';
     $('stamp').title = L.generatedAt;
     $('planInfo').textContent = 'Last pipeline run: ' + L.generatedAt + ' (' + L.apiCalls + ' API calls).';
@@ -245,8 +246,11 @@
     [0, 2, 3].forEach(function (i) {
       var v = median(evs.map(function (e) { return stepVal(e, i); }));
       if (v === null || (mlast && mlast[0] === i)) return;
-      // the first label sits right of its point so it does not collide with the axis ticks
-      g += '<circle cx="' + X(i) + '" cy="' + Y(v).toFixed(1) + '" r="3" fill="#e8edf5"/><text x="' + (i === 0 ? X(i) + 6 : X(i)) + '" y="' + (Y(v) - 8).toFixed(1) + '" fill="#e8edf5" font-size="11" font-weight="700" text-anchor="' + (i === 0 ? 'start' : 'middle') + '">' + pct(v, 1) + '</text>';
+      // the first label sits right of its point so it does not collide with the axis ticks.
+      // The -7d point is drawn rebased to the notice, but its label gives the run-up itself (same number as the table and summary).
+      var txt = pct(v, 1);
+      if (i === 0) { var ru = median(evs.map(function (e) { return num(e[K('Pre7')]); })); if (ru !== null) txt = pct(ru, 1) + ' run-up'; }
+      g += '<circle cx="' + X(i) + '" cy="' + Y(v).toFixed(1) + '" r="3" fill="#e8edf5"/><text x="' + (i === 0 ? X(i) + 6 : X(i)) + '" y="' + (Y(v) - 8).toFixed(1) + '" fill="#e8edf5" font-size="11" font-weight="700" text-anchor="' + (i === 0 ? 'start' : 'middle') + '">' + txt + '</text>';
     });
     if (mlast) g += '<text x="' + (X(mlast[0]) + 8) + '" y="' + (Y(mlast[1]) + 4).toFixed(1) + '" fill="#e8edf5" font-size="12" font-weight="700">median ' + pct(mlast[1], 1) + '</text>';
     $('effChart').innerHTML = g;
@@ -332,7 +336,7 @@
       var w = S.watch.candidates.filter(function (r) { return !r.risks || !r.risks.length; })[0] || S.watch.candidates[0];
       x.fillStyle = '#9d8cff'; x.font = '600 22px Inter, sans-serif'; x.fillText('Outside Seoul: ' + w.symbol + ' shares ' + w.match + '/5 traits with Korea-listed Solana tokens', 60, 615);
     }
-    x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data: CoinGecko API · not financial advice', 60, 650);
+    x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data provided by CoinGecko · not financial advice', 60, 650);
   }
 
   // the Seoul effect on one card: the same medians as section 02's KPI cards
@@ -363,7 +367,7 @@
     x.fillStyle = '#8d99ad'; x.font = '500 20px Inter, sans-serif';
     x.fillText('Returns from the CoinGecko daily price on the notice day. Only notices naming the Solana network count.', 60, 560);
     x.fillText('Listing dates and networks: Upbit announcements.', 60, 592);
-    x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data: CoinGecko API · not financial advice', 60, 650);
+    x.fillStyle = '#5d6a80'; x.font = '500 18px Inter, sans-serif'; x.fillText('Data provided by CoinGecko · not financial advice', 60, 650);
   }
 
   /* ---------- CSV export: the same rows the page reads, nothing recomputed ---------- */

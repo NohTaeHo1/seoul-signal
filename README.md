@@ -1,6 +1,6 @@
 # Seoul Signal
 
-**A radar for Korean demand on Solana tokens. It shows which Solana tokens Korea is really chasing, what an Upbit KRW listing actually did to Solana tokens in 2026, and which long-tail Solana tokens look like the ones Upbit and Bithumb already list.**
+**A radar for Korean demand on Solana tokens. It shows which Solana tokens Korea is really chasing, what an Upbit KRW listing actually did to Solana tokens since April 2026, and which long-tail Solana tokens look like the ones Upbit and Bithumb already list.**
 
 Live site: https://nohtaeho1.github.io/seoul-signal/ · Track: **Analytics, Data & Media** · Long Tail hackathon (CoinGecko × Superteam, December 2026)
 
@@ -8,9 +8,9 @@ Live site: https://nohtaeho1.github.io/seoul-signal/ · Track: **Analytics, Data
 
 ## The problem
 
-Korean exchanges are among the largest retail venues in crypto, and their prices usually sit above global prices: the "kimchi premium". Most dashboards stop at that headline number, which misleads in two ways:
+Korean exchanges are among the largest retail venues in crypto, and their prices usually sit above global prices: the "kimchi premium". Most dashboards stop at that headline number, which falls short in three ways:
 
-1. **Most of the premium is the dollar, not the token.** On the day this was built, USDT itself traded about 4% above the USD/KRW rate on Upbit. Nearly every Solana token on Upbit showed a premium between +4.1% and +4.9%, so the headline number tells you about Korean dollar demand, not about the token.
+1. **Most of the premium is the dollar, not the token.** On 7 December 2026, when this was built, USDT itself traded about 4% above the USD/KRW rate on Upbit (the live site shows today's figure). Nearly every Solana token on Upbit showed a premium between +4.1% and +4.9%, so the headline number tells you about Korean dollar demand, not about the token.
 2. **"Listed in Korea" is folklore, not data.** Everyone has heard of the Upbit listing pump, but few people have measured it for Solana tokens, against SOL, from the exchange's own notices.
 3. **It says nothing about the long tail.** Korea lists only a few dozen Solana tokens. The question traders and token teams actually ask is the reverse: *which Solana tokens look like the ones Korea lists, but have no KRW market?*
 
@@ -85,7 +85,14 @@ GitHub Actions (hourly, pwsh)          GitHub Pages (static)
 
 ## Run it yourself
 
-Requirements: PowerShell 7 (or Windows PowerShell 5.1). No other dependencies.
+Quick look, no key needed: the repository already contains the latest `data/*.json`, so you can serve it as it is.
+
+```bash
+git clone https://github.com/NohTaeHo1/seoul-signal && cd seoul-signal
+python3 -m http.server 8080              # or any static server, then open http://localhost:8080
+```
+
+Fresh data: the pipeline needs PowerShell 7 (or Windows PowerShell 5.1) and nothing else.
 
 ```bash
 git clone https://github.com/NohTaeHo1/seoul-signal && cd seoul-signal
@@ -105,7 +112,7 @@ To deploy your own copy: fork, add the `COINGECKO_API_KEY` secret, set **Setting
 * **Baseline premium** = Upbit USDT/KRW ÷ CoinGecko USD/KRW − 1
 * **Extra premium** = (1 + token premium) ÷ (1 + baseline) − 1, with token premium = Upbit price in USD ÷ CoinGecko global price − 1
 * **vs Solana DEX** = (Upbit price in USD ÷ onchain Solana DEX price) ÷ (1 + baseline) − 1. A gap beyond ±50% almost always means the onchain price belongs to another pool or a bridged copy, so it is hidden and the row is tagged *dex price mismatch*.
-* **Korean share** = (Upbit + Bithumb KRW volume) ÷ CoinGecko global 24h volume. Values above 100% are flagged as a volume mismatch and hidden by default.
+* **Korean share** = (Upbit + Bithumb KRW volume) ÷ (CoinGecko global 24h volume + any Bithumb volume read from Bithumb's own API, which CoinGecko's global figure does not include). Values above 100% are flagged as a volume mismatch and hidden by default.
 * **Watchlist traits:** a trait counts when a candidate is at least the 25th percentile of the Korea-listed Solana tokens for that measure. The global CEX trait means at least two of Binance, OKX, Bybit and Coinbase.
 * **Seoul effect:** day N return = daily price N days after the notice ÷ daily price on the notice day − 1 (CoinGecko daily points, 00:00 UTC). vs SOL = (1 + token return) ÷ (1 + SOL return) − 1. Volume × = global 24h volume on listing day ÷ average of the 7 days before. Notices are dated by first publication.
 
@@ -120,7 +127,7 @@ To deploy your own copy: fork, add the `COINGECKO_API_KEY` secret, set **Setting
 
 ## Built during the hackathon
 
-Everything in this repository was built from 7 December 2026, within the Long Tail build window. It was built with the help of an AI coding assistant (Anthropic Claude).
+Everything in this repository was built from 7 December 2026 (Korea time; the first data run is stamped 6 December UTC), within the Long Tail build window. It was built with the help of an AI coding assistant (Anthropic Claude).
 
 ## Attribution
 
