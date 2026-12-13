@@ -736,6 +736,15 @@ if ($listings -and $listings.summary -and [int]$listings.summary.withX30 -gt 0) 
   $sinceTxt = ([DateTime]::Parse([string]$listings.summary.since, [Globalization.CultureInfo]::InvariantCulture)).ToString('MMMM', [Globalization.CultureInfo]::InvariantCulture)
   $story += ('The Seoul effect: Upbit opened KRW markets for ' + $listings.summary.solanaListings + ' Solana-network tokens since ' + $sinceTxt + '. Thirty days after the notice, the median one stood ' + ('{0:+0.0;-0.0}' -f [double]$listings.summary.medX30) + '% against SOL, and ' + $listings.summary.beatSol30 + ' of ' + $listings.summary.withX30 + ' beat SOL.')
 }
+# what is new: the most recent Solana listing on Upbit and how it has done since its notice
+if ($listings -and $listings.events -and @($listings.events).Count -gt 0) {
+  $latestEv = @($listings.events | Sort-Object { ConvertTo-Utc $_.announcedAt } -Descending)[0]
+  $evDays = [int][Math]::Floor(($now - (ConvertTo-Utc $latestEv.announcedAt)).TotalDays)
+  $evDate = (ConvertTo-Utc $latestEv.announcedAt).ToString('d MMM', [Globalization.CultureInfo]::InvariantCulture)
+  $evMove = ''; if ($null -ne $latestEv.xNow) { $evMove = ' Since the notice it is ' + ('{0:+0.0;-0.0}' -f [double]$latestEv.xNow) + '% against SOL.' }
+  if ($evDays -le 30) { $story += ('Latest Solana listing on Upbit: ' + $latestEv.symbol + ', ' + $evDays + ' days ago (' + $evDate + ').' + $evMove) }
+  else { $story += ('No new Solana listing on Upbit in the last 30 days. The latest was ' + $latestEv.symbol + ' on ' + $evDate + '.' + $evMove) }
+}
 # the leader is the top candidate the page shows by default, i.e. one without onchain risk flags
 $wClean = @(); if ($watch -and $watch.candidates) { $wClean = @($watch.candidates | Where-Object { @($_.risks).Count -eq 0 }) }
 if ($wClean.Count -gt 0) { $w = $wClean[0]; $story += ('Watchlist leader: ' + $w.symbol + ' shares ' + $w.match + ' of 5 traits with Korea-listed Solana tokens and has no KRW market on Upbit or Bithumb. A resemblance, not a forecast.') }
