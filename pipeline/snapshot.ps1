@@ -523,9 +523,37 @@ if ($Mode -ne 'light') {
     mcapP25 = (Get-Round (Get-Quantile $lf.mcap $q) 0); mcapMedian = (Get-Round (Get-Median $lf.mcap) 0)
     volP25 = (Get-Round (Get-Quantile $lf.vol $q) 0); volMedian = (Get-Round (Get-Median $lf.vol) 0)
   }
+  # Solana mainnet RPC: read every candidate's mint account directly (getMultipleAccounts, 100 per call, no key).
+  # Mint and freeze authority come from the chain itself at run time; CoinGecko's cached token info is the fallback.
+  function Get-SolanaMints([string[]]$Mints) {
+    $out = @{}
+    $rpcUrl = 'https://api.mainnet-beta.solana.com'; if ($env:SOLANA_RPC_URL) { $rpcUrl = $env:SOLANA_RPC_URL }
+    $all = @($Mints | Where-Object { $_ } | Select-Object -Unique)
+    for ($i = 0; $i -lt $all.Count; $i += 100) {
+      $chunk = [object[]]@($all[$i..([Math]::Min($i + 99, $all.Count - 1))])
+      $params = New-Object System.Collections.ArrayList
+      [void]$params.Add($chunk); [void]$params.Add(@{ encoding = 'jsonParsed'; commitment = 'confirmed' })
+      $body = @{ jsonrpc = '2.0'; id = 1; method = 'getMultipleAccounts'; params = $params } | ConvertTo-Json -Depth 6 -Compress
+      try {
+        $r = Invoke-RestMethod -Method Post -Uri $rpcUrl -Body $body -ContentType 'application/json' -TimeoutSec 30
+        $vals = @($r.result.value)
+        for ($k = 0; $k -lt $chunk.Count -and $k -lt $vals.Count; $k++) {
+          $v = $vals[$k]
+          if ($v -and $v.data -and $v.data.parsed -and $v.data.parsed.type -eq 'mint') {
+            $pi = $v.data.parsed.info
+            $out[[string]$chunk[$k]] = [pscustomobject]@{ program = [string]$v.data.program; mintAuth = [string]$pi.mintAuthority; freezeAuth = [string]$pi.freezeAuthority }
+          }
+        }
+      } catch { Write-Host ('  solana rpc failed: ' + $_.Exception.Message) }
+    }
+    return $out
+  }
+  $chainMints = Get-SolanaMints @($cands | ForEach-Object { $mintMap[$_.id] })
+  Write-Host ('  solana rpc: ' + $chainMints.Count + ' of ' + @($cands).Count + ' candidate mint accounts read')
   $rows = @()
   foreach ($c in $cands) {
     $ad = $mintMap[$c.id]; $d = $null; if ($cdex.ContainsKey($ad)) { $d = $cdex[$ad] }
+    $chain = $null; if ($chainMints.ContainsKey([string]$ad)) { $chain = $chainMints[[string]$ad] }
     $cx = @(); if ($cex.ContainsKey($c.id)) { $cx = @($cex[$c.id].Keys | Sort-Object) }
     $inf = $null; if ($info.ContainsKey($c.id)) { $inf = $info[$c.id] }
     $mc = ConvertTo-Num $c.market_cap; $vv = ConvertTo-Num $c.total_volume
@@ -539,9 +567,15 @@ if ($Mode -ne 'light') {
     $match = @($traits.Values | Where-Object { $_ }).Count
     $risk = @()
     if (-not $platChecked[$c.id]) { $risk += 'home_chain_unchecked' }
-    if ($inf) {
+    if ($chain) {
+      # straight from the mint account on Solana: an authority is either set (a public key) or null
+      if ($chain.mintAuth) { $risk += 'mint_authority' }
+      if ($chain.freezeAuth) { $risk += 'freeze_authority' }
+    } elseif ($inf) {
       if ($inf.mintAuth -and $inf.mintAuth -ne 'no' -and $inf.mintAuth -ne '') { $risk += 'mint_authority' }
       if ($inf.freezeAuth -and $inf.freezeAuth -ne 'no' -and $inf.freezeAuth -ne '') { $risk += 'freeze_authority' }
+    }
+    if ($inf) {
       if ($inf.honeypot -eq 'yes') { $risk += 'honeypot' }
       if ($inf.top10 -and $inf.top10 -gt 80) { $risk += 'concentrated' }
     }
@@ -552,6 +586,7 @@ if ($Mode -ne 'light') {
       majorCex = $cx; dexLiquidityUsd = $(if ($d) { Get-Round $d.liq 0 } else { $null }); dexVolUsd = $(if ($d) { Get-Round $d.vol 0 } else { $null })
       holders = $(if ($inf) { $inf.holders } else { $null }); top10Pct = $(if ($inf) { Get-Round $inf.top10 1 } else { $null })
       traits = $traits; match = $match; risks = $risk; infoChecked = [bool]$inf
+      chainChecked = [bool]$chain; tokenProgram = $(if ($chain) { $chain.program } else { $null })
     }
   }
   $rows = @($rows | Sort-Object @{ Expression = { $_.match }; Descending = $true }, @{ Expression = { $(if ($_.dexLiquidityUsd) { [double]$_.dexLiquidityUsd } else { 0 }) }; Descending = $true })

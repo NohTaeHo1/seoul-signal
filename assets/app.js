@@ -151,7 +151,7 @@
         return '<i class="' + (r.traits[tr[0]] ? 'on' : '') + '" title="' + tr[1] + (r.traits[tr[0]] ? ': yes' : ': no') + '"></i>';
       }).join('');
       var wsym = r.mint ? '<a class="mint" href="https://solscan.io/token/' + esc(r.mint) + '" target="_blank" rel="noopener" title="Solana mint on Solscan">' + esc(r.symbol) + '</a>' : esc(r.symbol);
-      h += '<tr><td><div class="tok"><img src="' + esc(r.image) + '" alt="" loading="lazy"><div><b>' + wsym + '</b><span>' + esc(r.name) + '</span></div></div></td>' +
+      h += '<tr><td><div class="tok"><img src="' + esc(r.image) + '" alt="" loading="lazy"><div><b>' + wsym + '</b>' + (r.tokenProgram === 'spl-token-2022' ? ' <span class="kindtag" title="Token-2022 mint, read from the chain">Token-2022</span>' : '') + '<span>' + esc(r.name) + '</span></div></div></td>' +
         '<td class="nw"><span class="dots">' + dots + '</span> <span class="num">' + r.match + '/5</span>' + (unk ? '<span class="q" title="Holders not checked yet, so this could be one higher">?</span>' : '') + '</td>' +
         '<td>' + (r.majorCex && r.majorCex.length ? r.majorCex.map(function (c) { return '<span class="cex">' + esc(c) + '</span>'; }).join('') : '<span style="color:var(--dim)">none</span>') + '</td>' +
         '<td class="num">' + usd(r.dexLiquidityUsd) + '</td>' +
@@ -160,7 +160,7 @@
         '<td class="num">' + usd(r.volUsd) + '</td>' +
         '<td class="num ' + cls(r.chg7d) + '">' + pct(r.chg7d, 1) + '</td>' +
         '<td>' + (r.risks || []).map(function (f) { return '<span class="flag risk">' + esc(f.replace(/_/g, ' ')) + '</span>'; }).join('') +
-        (unk ? '<span class="flag dim" title="Mint and freeze authority and holder concentration are read in the same lookup as holders, which has not run for this token yet">unchecked</span>' : '') + '</td></tr>';
+        (unk ? (r.chainChecked ? '<span class="flag dim" title="Holder concentration has not been looked up for this token yet. Mint and freeze authority were read from its mint account on Solana.">holders unchecked</span>' : '<span class="flag dim" title="Mint and freeze authority and holder concentration have not been read for this token yet">unchecked</span>') : '') + '</td></tr>';
     });
     if (!rows.length) h += '<tr><td colspan="9" class="empty">No tokens match this filter</td></tr>';
     if (rows.length < total) h += '<tr class="more"><td colspan="9"><button class="btn" id="btnMoreWatch">Show all ' + total + ' tokens</button></td></tr>';

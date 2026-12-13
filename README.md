@@ -63,7 +63,8 @@ The browser's **Refresh live prices** button calls the public CoinGecko API dire
 ## How Solana is used
 
 * The whole universe is **Solana tokens**, matched to their **Solana mint addresses**. CoinGecko's Solana ecosystem category also contains multichain tokens (Chainlink, Aave, Ethena and others), so each Korea-listed token is checked for the network Korea actually moves it on: Bithumb's public network list first, then the network named in Upbit's listing notice, then CoinGecko's home chain (`asset_platform_id` from `/coins/{id}`, cached). Tokens Korea moves on another chain are flagged and hidden by default. Watchlist candidates must have Solana as their home chain.
-* **Onchain Solana DEX data** drives two features: the Upbit vs Solana DEX gap for Korea-listed tokens, and the liquidity, holders and authority checks behind the long-tail watchlist.
+* **Onchain Solana DEX data** (CoinGecko onchain API) drives two features: the Upbit vs Solana DEX gap for Korea-listed tokens, and the liquidity and holder checks behind the long-tail watchlist.
+* **Mint accounts read straight from Solana.** Every run, the pipeline reads each watchlist candidate's mint account from Solana mainnet RPC (`getMultipleAccounts`, jsonParsed, 100 mints per call, no key). Mint and freeze authority come from the chain itself, not a cache, and Token-2022 mints are tagged. CoinGecko's token info is the fallback if the RPC call fails.
 * **The Seoul effect only counts listings on the Solana network.** Upbit's notice states the deposit network and links the Solana contract; events are matched to CoinGecko by that mint address. (Example: SPX6900 is in CoinGecko's Solana ecosystem category, but Upbit listed it on Ethereum, so it is excluded.)
 * Every token links to its mint on Solscan.
 
