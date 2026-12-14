@@ -2,7 +2,7 @@
 
 **A radar for Korean demand on Solana tokens. It shows which Solana tokens Korea is really chasing, what an Upbit KRW listing actually did to Solana tokens since April 2026, and which long-tail Solana tokens look like the ones Upbit and Bithumb already list.**
 
-Live site: https://nohtaeho1.github.io/seoul-signal/ · Track: **Analytics, Data & Media** · Long Tail hackathon (CoinGecko × Superteam, December 2026)
+Live site: https://nohtaeho1.github.io/seoul-signal/ · Demo video (2:38): https://youtu.be/0iJK5N7kUoo · Track: **Analytics, Data & Media** · Long Tail hackathon (CoinGecko × Superteam, December 2026)
 
 ![Seoul Signal overview](docs/screenshot-overview.png)
 
